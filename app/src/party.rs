@@ -119,6 +119,19 @@ pub fn PartyBar() -> Element {
         api::get::<Friends>("/api/friends")
     });
     let pending = matches!(&*requests.read(), Some(Ok(f)) if !f.incoming.is_empty());
+    // Un clic hors de l'icône et de la liste ferme la liste.
+    use_effect(move || {
+        if members() {
+            spawn(async move {
+                let mut js = document::eval(
+                    "await new Promise(r => { const f = e => { if (!e.target.closest('.party-wrap')) { document.removeEventListener('pointerdown', f, true); r(); } }; document.addEventListener('pointerdown', f, true); }); dioxus.send(true);",
+                );
+                if js.recv::<bool>().await.is_ok() {
+                    members.set(false);
+                }
+            });
+        }
+    });
     let e = ev.read();
     let active = e.party.is_some();
     rsx! {
