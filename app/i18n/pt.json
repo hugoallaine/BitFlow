@@ -67,7 +67,6 @@
   "Fondu intelligent": "Crossfade inteligente",
   "Image dans l'image": "Imagem na imagem",
   "Inviter": "Convidar",
-  "Inviter quelqu'un d'autre": "Convidar outra pessoa",
   "Jamais": "Nunca",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "O reconhecimento facial está desativado. Para o ativar, adicione BITFLOW_FACES=1 ao servidor. A análise é feita inteiramente no seu servidor, mas as impressões faciais são dados biométricos sensíveis: avise as pessoas envolvidas.",
   "Langue audio préférée": "Idioma de áudio preferido",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "Próximo episódio ▶",
   "▶ Lecture": "▶ Reproduzir",
   "▶ Reprendre ({0})": "▶ Retomar ({0})",
-  "⤓ Télécharger": "⤓ Transferir"
+  "⤓ Télécharger": "⤓ Transferir",
+  "Amis": "Amigos",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "Só os teus amigos te podem convidar para verem juntos, e tu só a eles.",
+  "veut être votre ami": "quer ser teu amigo",
+  "Accepter": "Aceitar",
+  "Retirer de mes amis": "Remover dos amigos",
+  "demande envoyée": "pedido enviado",
+  "Aucun ami pour l'instant.": "Ainda sem amigos.",
+  "Choisir un compte…": "Escolher uma conta…",
+  "Envoyer une demande": "Enviar pedido",
+  "vous": "tu",
+  "Nouvelle demande d'ami": "Novo pedido de amizade",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "Só podes convidar amigos. Adiciona-os nas definições.",
+  "Gérer mes amis": "Gerir amigos"
 }

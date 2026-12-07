@@ -67,7 +67,6 @@
   "Fondu intelligent": "Intelligentes Überblenden",
   "Image dans l'image": "Bild-in-Bild",
   "Inviter": "Einladen",
-  "Inviter quelqu'un d'autre": "Jemand anderen einladen",
   "Jamais": "Nie",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "Die Gesichtserkennung ist deaktiviert. Füge zum Aktivieren BITFLOW_FACES=1 zum Server hinzu. Die Analyse läuft vollständig auf deinem Server, aber Gesichtsmerkmale sind sensible biometrische Daten: Informiere die betroffenen Personen.",
   "Langue audio préférée": "Bevorzugte Audiosprache",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "Nächste Folge ▶",
   "▶ Lecture": "▶ Abspielen",
   "▶ Reprendre ({0})": "▶ Fortsetzen ({0})",
-  "⤓ Télécharger": "⤓ Herunterladen"
+  "⤓ Télécharger": "⤓ Herunterladen",
+  "Amis": "Freunde",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "Nur deine Freunde können dich zum gemeinsamen Schauen einladen – und du nur sie.",
+  "veut être votre ami": "möchte dein Freund sein",
+  "Accepter": "Annehmen",
+  "Retirer de mes amis": "Aus Freunden entfernen",
+  "demande envoyée": "Anfrage gesendet",
+  "Aucun ami pour l'instant.": "Noch keine Freunde.",
+  "Choisir un compte…": "Konto auswählen…",
+  "Envoyer une demande": "Anfrage senden",
+  "vous": "du",
+  "Nouvelle demande d'ami": "Neue Freundschaftsanfrage",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "Nur Freunde können eingeladen werden. Füge welche in den Einstellungen hinzu.",
+  "Gérer mes amis": "Freunde verwalten"
 }

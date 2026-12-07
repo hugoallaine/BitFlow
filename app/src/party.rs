@@ -2,10 +2,10 @@
 //! Chaque lecteur compare sa position à celle attendue et se recale ; sous-titres et audio restent locaux.
 use std::cell::Cell;
 
-use bitflow_shared::{PartyEvent, PartySync, UserName};
+use bitflow_shared::{Friends, PartyEvent, PartySync};
 use dioxus::prelude::*;
 
-use crate::{Route, api, i18n::{t, tf}, icons::{self as ic, icon}};
+use crate::{Route, api, i18n::t, icons::{self as ic, icon}};
 
 /// Flux SSE -> Rust. Après une erreur (déconnexion, page de connexion), nouvel essai 5 s plus tard.
 const FEED_JS: &str = r#"
@@ -104,29 +104,65 @@ pub fn others(e: &PartyEvent) -> Option<String> {
     Some(if names.is_empty() { t("en attente…").into() } else { names.join(", ") })
 }
 
+/// Incrémenté après chaque changement d'amitié pour rafraîchir le point de l'en-tête.
+pub static FRIENDS_REV: GlobalSignal<u32> = Signal::global(|| 0);
+
 /// En-tête : bouton d'invitation, séance en cours et invitations reçues.
 #[component]
 pub fn PartyBar() -> Element {
     let ev = use_context::<Signal<PartyEvent>>();
     let mut open = use_signal(|| false);
+    let mut members = use_signal(|| false);
+    // Demandes d'ami reçues : point sur l'icône, relu au chargement et après chaque action dans Paramètres.
+    let requests = use_resource(|| {
+        FRIENDS_REV();
+        api::get::<Friends>("/api/friends")
+    });
+    let pending = matches!(&*requests.read(), Some(Ok(f)) if !f.incoming.is_empty());
     let e = ev.read();
+    let active = e.party.is_some();
     rsx! {
-        if let Some(names) = others(&e) {
-            div { class: "party-pill", title: t("Lecture synchronisée"),
+        div { class: "party-wrap",
+            button {
+                class: if active { "top-icon on" } else { "top-icon" },
+                title: if active { t("Lecture synchronisée") } else { t("Regarder ensemble") },
+                onclick: move |_| if active { members.toggle() } else { open.set(true) },
                 {icon(ic::GROUP)}
-                span { {tf("Ensemble · {0}", &[&names])} }
-                button { class: "ghost", title: t("Inviter quelqu'un d'autre"), onclick: move |_| open.set(true), {icon(ic::ADD)} }
-                button {
-                    class: "ghost",
-                    title: t("Quitter la séance"),
-                    onclick: move |_| async move {
-                        let _ = api::post::<()>("/api/party/leave", &()).await;
-                    },
-                    {icon(ic::CLOSE)}
+                if pending {
+                    span { class: "dot" }
                 }
             }
-        } else {
-            button { class: "top-icon", title: t("Regarder ensemble"), onclick: move |_| open.set(true), {icon(ic::GROUP)} }
+            if active && members() {
+                div { class: "party-pop panel",
+                    h4 { {t("Regarder ensemble")} }
+                    ul {
+                        for m in e.party.iter().flat_map(|p| p.members.iter()).cloned() {
+                            li { key: "{m.id}",
+                                span { class: "avatar", "{m.name.chars().next().unwrap_or('?').to_uppercase()}" }
+                                span { "{m.name}" }
+                                if m.id == e.me {
+                                    small { class: "muted", {t("vous")} }
+                                }
+                            }
+                        }
+                    }
+                    div { class: "actions",
+                        button { class: "btn", onclick: move |_| { members.set(false); open.set(true); }, {icon(ic::ADD)} {t("Inviter")} }
+                        button {
+                            class: "btn",
+                            onclick: move |_| async move {
+                                members.set(false);
+                                let _ = api::post::<()>("/api/party/leave", &()).await;
+                            },
+                            {icon(ic::CLOSE)}
+                            {t("Quitter la séance")}
+                        }
+                    }
+                }
+            }
+            if pending && !active && !open() {
+                Link { class: "party-hint", to: Route::Settings {}, {t("Nouvelle demande d'ami")} }
+            }
         }
         if !e.invites.is_empty() {
             div { class: "party-invites",
@@ -162,7 +198,7 @@ pub fn PartyBar() -> Element {
 #[component]
 fn InviteDialog(on_close: EventHandler<()>) -> Element {
     let ev = use_context::<Signal<PartyEvent>>();
-    let users = use_resource(|| api::get::<Vec<UserName>>("/api/users"));
+    let friends = use_resource(|| api::get::<Friends>("/api/friends"));
     let mut picked = use_signal(Vec::<i64>::new);
     let mut error = use_signal(String::new);
     let me = ev.read().me;
@@ -175,9 +211,13 @@ fn InviteDialog(on_close: EventHandler<()>) -> Element {
                     {t("Films, séries et musique restent au même instant pour tout le monde : lecture, pause et déplacements sont partagés. Chacun choisit ses sous-titres et sa langue.")}
                 }
                 div { class: "pl-pick",
-                    match &*users.read_unchecked() {
-                        Some(Ok(v)) => rsx! {
-                            for u in v.iter().filter(|u| u.id != me && !inside.contains(&u.id)).cloned() {
+                    match &*friends.read_unchecked() {
+                        Some(Ok(f)) if f.friends.is_empty() => rsx! {
+                            p { class: "muted", {t("Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.")} }
+                            Link { class: "btn", to: Route::Settings {}, onclick: move |_| on_close.call(()), {t("Gérer mes amis")} }
+                        },
+                        Some(Ok(f)) => rsx! {
+                            for u in f.friends.iter().filter(|u| u.id != me && !inside.contains(&u.id)).cloned() {
                                 label { key: "{u.id}", class: "pl-opt",
                                     input {
                                         r#type: "checkbox",

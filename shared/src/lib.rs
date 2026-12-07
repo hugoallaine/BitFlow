@@ -75,6 +75,16 @@ pub struct Prefs {
     pub ui_lang: Option<String>,
 }
 
+/// Amis du compte et demandes en attente.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+pub struct Friends {
+    pub friends: Vec<UserName>,
+    /// Demandes reçues, à accepter ou refuser.
+    pub incoming: Vec<UserName>,
+    /// Demandes envoyées, en attente.
+    pub outgoing: Vec<UserName>,
+}
+
 /// Langues de l'interface (code, nom dans la langue).
 pub const UI_LANGS: &[(&str, &str)] = &[
     ("fr", "Français"), ("en", "English"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español"),

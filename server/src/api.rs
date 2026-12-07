@@ -24,6 +24,7 @@ pub fn routes() -> Router<App> {
         .merge(crate::photos::routes())
         .merge(crate::playlists::routes())
         .merge(crate::party::routes())
+        .merge(crate::friends::routes())
         .route("/items", get(list))
         .route("/resume", get(resume))
         .route("/search", get(search))

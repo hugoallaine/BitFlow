@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS playlist_tracks(
   playlist_id INTEGER NOT NULL REFERENCES playlists ON DELETE CASCADE, pos INTEGER NOT NULL,
   item_id INTEGER NOT NULL REFERENCES items ON DELETE CASCADE, PRIMARY KEY(playlist_id, pos));
 CREATE INDEX IF NOT EXISTS playlist_tracks_item ON playlist_tracks(item_id);
+-- Amitiés : demande de requester vers target, amis une fois acceptée (une seule ligne par paire).
+CREATE TABLE IF NOT EXISTS friends(
+  requester INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  target INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(requester, target), CHECK(requester <> target));
+CREATE INDEX IF NOT EXISTS friends_target ON friends(target);
 ";
 
 /// Colonnes de `bitflow_shared::Item`, progression de l'utilisateur `?1` incluse.

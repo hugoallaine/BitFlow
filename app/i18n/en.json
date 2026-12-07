@@ -67,7 +67,6 @@
   "Fondu intelligent": "Smart crossfade",
   "Image dans l'image": "Picture-in-picture",
   "Inviter": "Invite",
-  "Inviter quelqu'un d'autre": "Invite someone else",
   "Jamais": "Never",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "Face recognition is off. To enable it, add BITFLOW_FACES=1 to the server. Analysis runs entirely on your server, but face fingerprints are sensitive biometric data: let the people concerned know.",
   "Langue audio préférée": "Preferred audio language",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "Next episode ▶",
   "▶ Lecture": "▶ Play",
   "▶ Reprendre ({0})": "▶ Resume ({0})",
-  "⤓ Télécharger": "⤓ Download"
+  "⤓ Télécharger": "⤓ Download",
+  "Amis": "Friends",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "Only your friends can invite you to watch together, and you can only invite them.",
+  "veut être votre ami": "wants to be your friend",
+  "Accepter": "Accept",
+  "Retirer de mes amis": "Remove from friends",
+  "demande envoyée": "request sent",
+  "Aucun ami pour l'instant.": "No friends yet.",
+  "Choisir un compte…": "Choose an account…",
+  "Envoyer une demande": "Send request",
+  "vous": "you",
+  "Nouvelle demande d'ami": "New friend request",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "Only your friends can be invited. Add some in Settings.",
+  "Gérer mes amis": "Manage friends"
 }

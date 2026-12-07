@@ -123,9 +123,10 @@ async fn create(State(app): State<App>, u: User, Json(c): Json<Create>) -> R<Sta
     let Some(me) = name_of(&app, u.id).await? else { return err(StatusCode::UNAUTHORIZED, "compte inconnu") };
     let mut guests = Vec::new();
     for id in c.invite.into_iter().filter(|id| *id != u.id) {
-        if name_of(&app, id).await?.is_some() {
-            guests.push(id);
+        if !crate::friends::are_friends(&app.db, u.id, id).await? {
+            return err(StatusCode::FORBIDDEN, "seuls vos amis peuvent être invités");
         }
+        guests.push(id);
     }
     let mut hub = app.party.lock().await;
     let id = match hub.party_of(u.id) {

@@ -67,7 +67,6 @@
   "Fondu intelligent": "智能交叉淡入淡出",
   "Image dans l'image": "画中画",
   "Inviter": "邀请",
-  "Inviter quelqu'un d'autre": "邀请其他人",
   "Jamais": "从不",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "人脸识别已关闭。如需启用，请在服务器上添加 BITFLOW_FACES=1。分析完全在你自己的服务器上进行，但人脸特征属于敏感的生物识别数据：请事先告知相关人员。",
   "Langue audio préférée": "首选音频语言",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "下一集 ▶",
   "▶ Lecture": "▶ 播放",
   "▶ Reprendre ({0})": "▶ 继续播放（{0}）",
-  "⤓ Télécharger": "⤓ 下载"
+  "⤓ Télécharger": "⤓ 下载",
+  "Amis": "好友",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "只有好友之间才能邀请一起观看。",
+  "veut être votre ami": "想加你为好友",
+  "Accepter": "接受",
+  "Retirer de mes amis": "删除好友",
+  "demande envoyée": "已发送请求",
+  "Aucun ami pour l'instant.": "还没有好友。",
+  "Choisir un compte…": "选择账户…",
+  "Envoyer une demande": "发送好友请求",
+  "vous": "你",
+  "Nouvelle demande d'ami": "新的好友请求",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "只能邀请好友。请在设置中添加好友。",
+  "Gérer mes amis": "管理好友"
 }

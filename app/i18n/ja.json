@@ -67,7 +67,6 @@
   "Fondu intelligent": "スマートクロスフェード",
   "Image dans l'image": "ピクチャーインピクチャー",
   "Inviter": "招待",
-  "Inviter quelqu'un d'autre": "他の人を招待",
   "Jamais": "しない",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "顔認識はオフです。有効にするには、サーバーに BITFLOW_FACES=1 を追加してください。分析はすべてご自身のサーバー上で行われますが、顔の特徴データは機微な生体情報です。対象の方に事前にお知らせください。",
   "Langue audio préférée": "優先する音声言語",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "次のエピソード ▶",
   "▶ Lecture": "▶ 再生",
   "▶ Reprendre ({0})": "▶ 再開 ({0})",
-  "⤓ Télécharger": "⤓ ダウンロード"
+  "⤓ Télécharger": "⤓ ダウンロード",
+  "Amis": "フレンド",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "一緒に視聴に招待できるのはフレンド同士だけです。",
+  "veut être votre ami": "さんからフレンド申請が届いています",
+  "Accepter": "承認",
+  "Retirer de mes amis": "フレンドから削除",
+  "demande envoyée": "申請済み",
+  "Aucun ami pour l'instant.": "フレンドはまだいません。",
+  "Choisir un compte…": "アカウントを選択…",
+  "Envoyer une demande": "フレンド申請を送る",
+  "vous": "あなた",
+  "Nouvelle demande d'ami": "新しいフレンド申請",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "招待できるのはフレンドだけです。設定でフレンドを追加してください。",
+  "Gérer mes amis": "フレンドを管理"
 }

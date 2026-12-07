@@ -2,6 +2,7 @@ mod api;
 mod auth;
 mod db;
 mod faces;
+mod friends;
 mod loudness;
 mod musicbrainz;
 mod photos;

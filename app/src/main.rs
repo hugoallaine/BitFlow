@@ -7,7 +7,7 @@ mod photos;
 mod player;
 mod playlists;
 
-use bitflow_shared::{AuthConfig, Credentials, Item, Me, Prefs, Progress, ScanStatus};
+use bitflow_shared::{AuthConfig, Credentials, Friends, Item, Me, Prefs, Progress, ScanStatus, UserName};
 use dioxus::prelude::*;
 use i18n::{t, tf};
 use photos::{PhotoAlbum, PhotoFolders, PhotoMap, PhotoPeople, PhotoPerson, Photos};
@@ -100,13 +100,16 @@ fn Shell() -> Element {
     // Clé = route : la page est recréée à chaque navigation, ce qui rejoue son animation d'entrée.
     let route = use_route::<Route>().to_string();
     rsx! {
+        // Trois zones : navigation à gauche, recherche au centre, comptes et réglages à droite.
         header { class: "top",
-            Link { class: "logo", to: Route::Home {}, "BitFlow" }
-            nav {
-                Link { to: Route::Movies {}, {t("Films")} }
-                Link { to: Route::Shows {}, {t("Séries")} }
-                Link { to: Route::Music {}, {t("Musiques")} }
-                Link { to: Route::Photos {}, {t("Photos")} }
+            div { class: "top-left",
+                Link { class: "logo", to: Route::Home {}, "BitFlow" }
+                nav {
+                    Link { to: Route::Movies {}, {t("Films")} }
+                    Link { to: Route::Shows {}, {t("Séries")} }
+                    Link { to: Route::Music {}, {t("Musiques")} }
+                    Link { to: Route::Photos {}, {t("Photos")} }
+                }
             }
             form {
                 class: "search",
@@ -118,6 +121,7 @@ fn Shell() -> Element {
                 },
                 input { r#type: "search", placeholder: t("Rechercher…"), value: "{q}", oninput: move |e| q.set(e.value()) }
             }
+            div { class: "top-right",
             party::PartyBar {}
             Link { class: "top-icon", to: Route::Settings {}, title: t("Paramètres"), {icons::icon(icons::SETTINGS)} }
             if let Some(Ok(me)) = &*me.read_unchecked() {
@@ -134,6 +138,7 @@ fn Shell() -> Element {
                     "{me.name}"
                     {icons::icon(icons::LOGOUT)}
                 }
+            }
             }
         }
         main {
@@ -465,6 +470,87 @@ const SUB_MODES: &[(&str, &str)] = &[
     ("off", "Jamais"),
 ];
 
+/// Amis : seuls eux peuvent être invités à regarder ensemble. Une demande doit être acceptée.
+#[component]
+fn FriendsPanel() -> Element {
+    let mut friends = use_resource(|| api::get::<Friends>("/api/friends"));
+    let users = use_resource(|| api::get::<Vec<UserName>>("/api/users"));
+    let me = use_resource(|| api::get::<Me>("/api/me"));
+    let mut pick = use_signal(String::new);
+    let mut error = use_signal(String::new);
+    let act = move |id: i64, add: bool| async move {
+        let path = format!("/api/friends/{id}");
+        let r = if add { api::post::<()>(&path, &()).await } else { api::delete(&path).await };
+        match r {
+            Ok(()) => {
+                error.set(String::new());
+                friends.restart();
+                *party::FRIENDS_REV.write() += 1;
+            }
+            Err(e) => error.set(e),
+        }
+    };
+    let Some(Ok(f)) = friends.read_unchecked().clone() else { return rsx! { div { class: "loading" } } };
+    let me_id = me.read().as_ref().and_then(|m| m.as_ref().ok()).map(|m| m.id).unwrap_or(0);
+    let known: Vec<i64> = f.friends.iter().chain(&f.incoming).chain(&f.outgoing).map(|u| u.id).chain([me_id]).collect();
+    let others: Vec<UserName> = match &*users.read() {
+        Some(Ok(v)) => v.iter().filter(|u| !known.contains(&u.id)).cloned().collect(),
+        _ => Vec::new(),
+    };
+    rsx! {
+        section { class: "panel",
+            h2 { {t("Amis")} }
+            p { class: "muted small", {t("Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.")} }
+            for u in f.incoming.iter().cloned() {
+                div { key: "in{u.id}", class: "field friend",
+                    span { b { "{u.name}" } " " small { class: "muted", {t("veut être votre ami")} } }
+                    div {
+                        button { class: "btn primary", onclick: move |_| act(u.id, true), {t("Accepter")} }
+                        button { class: "btn", onclick: move |_| act(u.id, false), {t("Refuser")} }
+                    }
+                }
+            }
+            for u in f.friends.iter().cloned() {
+                div { key: "f{u.id}", class: "field friend",
+                    span { "{u.name}" }
+                    button { class: "ghost", title: t("Retirer de mes amis"), onclick: move |_| act(u.id, false), {icons::icon(icons::CLOSE)} }
+                }
+            }
+            for u in f.outgoing.iter().cloned() {
+                div { key: "out{u.id}", class: "field friend",
+                    span { "{u.name}" " " small { class: "muted", {t("demande envoyée")} } }
+                    button { class: "btn", onclick: move |_| act(u.id, false), {t("Annuler")} }
+                }
+            }
+            if f.friends.is_empty() && f.incoming.is_empty() && f.outgoing.is_empty() {
+                p { class: "muted", {t("Aucun ami pour l'instant.")} }
+            }
+            if !others.is_empty() {
+                form {
+                    class: "inline-form",
+                    onsubmit: move |e| {
+                        e.prevent_default();
+                        if let Ok(id) = pick().parse::<i64>() {
+                            pick.set(String::new());
+                            spawn(act(id, true));
+                        }
+                    },
+                    select { value: "{pick}", onchange: move |e| pick.set(e.value()),
+                        option { value: "", {t("Choisir un compte…")} }
+                        for u in others {
+                            option { key: "{u.id}", value: "{u.id}", "{u.name}" }
+                        }
+                    }
+                    button { class: "btn primary", r#type: "submit", disabled: pick().is_empty(), {t("Envoyer une demande")} }
+                }
+            }
+            if !error().is_empty() {
+                p { class: "error", "{error}" }
+            }
+        }
+    }
+}
+
 /// Préférences de lecture, enregistrées sur le serveur : identiques sur tous les appareils.
 #[component]
 fn PlaybackPrefs() -> Element {
@@ -554,6 +640,7 @@ fn Settings() -> Element {
         div { class: "settings",
             h1 { {t("Paramètres")} }
             PlaybackPrefs {}
+            FriendsPanel {}
             section { class: "panel",
                 h2 { {t("Téléchargements")} }
                 div { class: "field",

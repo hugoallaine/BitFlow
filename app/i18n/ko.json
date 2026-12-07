@@ -67,7 +67,6 @@
   "Fondu intelligent": "스마트 크로스페이드",
   "Image dans l'image": "PIP 모드",
   "Inviter": "초대",
-  "Inviter quelqu'un d'autre": "다른 사람 초대",
   "Jamais": "안 함",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "얼굴 인식이 꺼져 있어요. 켜려면 서버에 BITFLOW_FACES=1을 추가하세요. 분석은 전부 사용자 서버에서 이루어지지만, 얼굴 특징 데이터는 민감한 생체 정보예요. 관련된 분들께 미리 알려 주세요.",
   "Langue audio préférée": "선호 오디오 언어",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "다음 에피소드 ▶",
   "▶ Lecture": "▶ 재생",
   "▶ Reprendre ({0})": "▶ 이어서 재생 ({0})",
-  "⤓ Télécharger": "⤓ 다운로드"
+  "⤓ Télécharger": "⤓ 다운로드",
+  "Amis": "친구",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "친구만 함께 보기에 초대할 수 있고, 나도 친구만 초대할 수 있어요.",
+  "veut être votre ami": "님이 친구 요청을 보냈어요",
+  "Accepter": "수락",
+  "Retirer de mes amis": "친구 삭제",
+  "demande envoyée": "요청 보냄",
+  "Aucun ami pour l'instant.": "아직 친구가 없어요.",
+  "Choisir un compte…": "계정 선택…",
+  "Envoyer une demande": "친구 요청 보내기",
+  "vous": "나",
+  "Nouvelle demande d'ami": "새 친구 요청",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "친구만 초대할 수 있어요. 설정에서 친구를 추가하세요.",
+  "Gérer mes amis": "친구 관리"
 }

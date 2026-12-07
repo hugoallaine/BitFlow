@@ -67,7 +67,6 @@
   "Fondu intelligent": "Dissolvenza intelligente",
   "Image dans l'image": "Picture-in-picture",
   "Inviter": "Invita",
-  "Inviter quelqu'un d'autre": "Invita qualcun altro",
   "Jamais": "Mai",
   "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.": "Il riconoscimento dei volti è disattivato. Per attivarlo, aggiungi BITFLOW_FACES=1 al server. L'analisi avviene interamente sul tuo server, ma le impronte dei volti sono dati biometrici sensibili: avvisa le persone interessate.",
   "Langue audio préférée": "Lingua audio preferita",
@@ -179,5 +178,18 @@
   "Épisode suivant ▶": "Episodio successivo ▶",
   "▶ Lecture": "▶ Riproduci",
   "▶ Reprendre ({0})": "▶ Riprendi ({0})",
-  "⤓ Télécharger": "⤓ Scarica"
+  "⤓ Télécharger": "⤓ Scarica",
+  "Amis": "Amici",
+  "Seuls vos amis peuvent vous inviter à regarder ensemble, et vous seulement eux.": "Solo i tuoi amici possono invitarti a guardare insieme, e tu solo loro.",
+  "veut être votre ami": "vuole essere tuo amico",
+  "Accepter": "Accetta",
+  "Retirer de mes amis": "Rimuovi dagli amici",
+  "demande envoyée": "richiesta inviata",
+  "Aucun ami pour l'instant.": "Ancora nessun amico.",
+  "Choisir un compte…": "Scegli un account…",
+  "Envoyer une demande": "Invia richiesta",
+  "vous": "tu",
+  "Nouvelle demande d'ami": "Nuova richiesta di amicizia",
+  "Seuls vos amis peuvent être invités. Ajoutez-en dans les paramètres.": "Puoi invitare solo i tuoi amici. Aggiungine nelle impostazioni.",
+  "Gérer mes amis": "Gestisci amici"
 }
