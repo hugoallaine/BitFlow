@@ -23,6 +23,7 @@ pub fn routes() -> Router<App> {
         .route("/scan", get(scan_status).post(rescan))
         .merge(crate::photos::routes())
         .merge(crate::playlists::routes())
+        .merge(crate::party::routes())
         .route("/items", get(list))
         .route("/resume", get(resume))
         .route("/search", get(search))

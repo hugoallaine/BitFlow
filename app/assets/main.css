@@ -368,3 +368,19 @@ input.toggle:checked::after { transform: translateX(20px); }
 .queue-head > div { display: flex; gap: .8rem; }
 @media (max-width: 700px) { .t-actions { opacity: 1; } .t-actions .ghost { width: 28px; } }
 .dialog .inline-form input { max-width: none; }
+
+/* Regarder ensemble */
+button.top-icon { border: 0; cursor: pointer; }
+button.top-icon:not(:hover) { background: none; }
+.party-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .25rem .2rem .7rem; border-radius: 999px; background: rgba(109,139,255,.18); color: var(--text); font-size: .85rem; white-space: nowrap; max-width: 260px; }
+.party-pill > svg { width: 18px; height: 18px; flex: none; }
+.party-pill span { overflow: hidden; text-overflow: ellipsis; }
+.party-pill .ghost { padding: .25rem; }
+.party-pill .ghost svg { width: 16px; height: 16px; }
+.party-invites { position: fixed; top: 72px; right: 16px; z-index: 2000; display: grid; gap: .6rem; width: min(360px, calc(100vw - 32px)); }
+.party-invite { display: grid; gap: .7rem; margin: 0; padding: 1rem 1.1rem; animation: pop-in .3s var(--ease); }
+.party-invite > div { display: flex; gap: .5rem; }
+label.pl-opt { grid-template-columns: 24px 1fr; cursor: pointer; }
+label.pl-opt input { width: 18px; height: 18px; accent-color: var(--accent); }
+.party-tag { color: var(--accent-2) !important; }
+@media (max-width: 700px) { .party-pill span { display: none; } }

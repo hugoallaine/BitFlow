@@ -1,10 +1,10 @@
 //! Lecteur : commandes personnalisées en Rust, pilotage de <video> et hls.js via un pont JS minimal.
-use bitflow_shared::{Item, MediaInfo, Progress};
+use bitflow_shared::{Item, MediaInfo, PartyEvent, PartySync, Progress};
 use dioxus::{core::spawn_forever, prelude::*};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::{Route, api, clock, icons::*};
+use crate::{Route, api, clock, icons::*, party};
 
 /// Reçoit des commandes `{op, ...}` de Rust et renvoie l'état de la vidéo à chaque évènement.
 const BRIDGE: &str = r#"
@@ -15,9 +15,10 @@ const wake = () => { p.classList.remove('idle'); clearTimeout(idle);
   idle = setTimeout(() => { if (!v.paused && !p.querySelector('.menu')) p.classList.add('idle'); }, 3000); };
 ['mousemove', 'touchstart', 'keydown'].forEach(e => p.addEventListener(e, wake));
 v.addEventListener('pause', wake);
-const push = () => dioxus.send({ t: v.currentTime || 0, paused: v.paused, ended: v.ended,
+const push = () => dioxus.send({ t: v.currentTime || 0, paused: v.paused, ended: v.ended, ready: v.readyState >= 3,
   buf: v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0 });
 ['timeupdate', 'play', 'pause', 'ended', 'progress', 'seeked'].forEach(e => v.addEventListener(e, push));
+const tick = setInterval(() => { if (!document.contains(v)) clearInterval(tick); else if (!v.ended) push(); }, 1000); // en pause aussi : le recalage d'une séance partagée en dépend
 // Sous-titres affichés hors de la vidéo : ils restent visibles quand l'image est agrandie.
 const setSub = url => {
   v.querySelectorAll('track').forEach(t => t.remove());
@@ -81,6 +82,8 @@ while (true) {
   else if (c.op === 'sub') setSub(c.url);
   else if (c.op === 'fill') { fill = c.on; fit(); }
   else if (c.op === 'toggle') v.paused ? v.play().catch(() => {}) : v.pause();
+  else if (c.op === 'play') v.play().catch(() => {});
+  else if (c.op === 'pause') v.pause();
   else if (c.op === 'seek') v.currentTime = c.t;
   else if (c.op === 'volume') { v.volume = c.v; v.muted = c.v === 0; }
   else if (c.op === 'rate') v.playbackRate = c.r;
@@ -102,6 +105,8 @@ struct State {
     paused: bool,
     ended: bool,
     buf: f64,
+    #[serde(default)]
+    ready: bool,
 }
 
 const SPEEDS: &[f64] = &[0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
@@ -148,6 +153,15 @@ fn Player(item: Item, info: MediaInfo) -> Element {
     let mut fill = use_signal(|| api::setting("bitflow.fill").as_deref() == Some("1"));
     let mut menu = use_signal(|| false);
     let bridge = use_hook(|| document::eval(BRIDGE));
+    let party = use_context::<Signal<PartyEvent>>();
+    // État de séance qui concerne ce média, s'il y en a un.
+    let together = move || party.peek().party.as_ref().map(|p| p.state.clone()).filter(|s| s.item == Some(id));
+    let in_party = move || party.peek().party.is_some();
+    let share = move |pos: f64, playing: bool| {
+        if in_party() {
+            party::share(party, PartySync { item: Some(id), pos, playing, ..Default::default() });
+        }
+    };
 
     let now = move || start() + t();
     let send = move |c: serde_json::Value| {
@@ -191,7 +205,8 @@ fn Player(item: Item, info: MediaInfo) -> Element {
         });
     };
 
-    let mut seek = move |to: f64| {
+    // Déplacement sans le partager (recalage sur la séance).
+    let mut jump = move |to: f64| {
         let to = to.clamp(0.0, dur.max(0.0));
         let rel = to - start();
         // En HLS, au-delà de ce qui est déjà transcodé : nouvelle session à partir de `to`.
@@ -200,6 +215,10 @@ fn Player(item: Item, info: MediaInfo) -> Element {
         } else {
             load(to);
         }
+    };
+    let mut seek = move |to: f64| {
+        jump(to);
+        share(to.clamp(0.0, dur.max(0.0)), !paused());
     };
 
     let mut save = move || {
@@ -220,7 +239,15 @@ fn Player(item: Item, info: MediaInfo) -> Element {
     let resume = if !item.watched && item.position > 0.0 && item.position < dur * 0.95 { item.position } else { 0.0 };
     use_hook(move || {
         send(json!({ "op": "fill", "on": fill() }));
-        load(resume);
+        match together() {
+            // On rejoint la séance là où en sont les autres.
+            Some(s) => load(party::expected(&s)),
+            // Nouveau média lancé pendant une séance : les autres membres suivent.
+            None => {
+                load(resume);
+                share(resume, true);
+            }
+        }
     });
     use_drop(move || {
         spawn_forever(async { let _ = api::delete("/api/hls").await; });
@@ -228,7 +255,17 @@ fn Player(item: Item, info: MediaInfo) -> Element {
 
     use_future(move || async move {
         let mut b = bridge;
+        let mut last_fix = 0.0;
         while let Ok(s) = b.recv::<State>().await {
+            if let Some(p) = together().filter(|_| s.ready && !s.ended) {
+                let (play, to) = party::correction(&p, now(), s.paused, &mut last_fix);
+                if let Some(play) = play {
+                    send(json!({ "op": if play { "play" } else { "pause" } }));
+                }
+                if let Some(to) = to {
+                    jump(to);
+                }
+            }
             t.set(s.t);
             buf.set(s.buf);
             let was_playing = !paused();
@@ -236,7 +273,12 @@ fn Player(item: Item, info: MediaInfo) -> Element {
             if s.ended {
                 save();
                 match next {
-                    Some(n) => { navigator().replace(Route::Play { id: n }); }
+                    Some(n) => {
+                        if in_party() {
+                            party::share(party, PartySync { item: Some(n), pos: 0.0, playing: true, ..Default::default() });
+                        }
+                        navigator().replace(Route::Play { id: n });
+                    }
                     None => navigator().go_back(),
                 };
             } else if (s.paused && was_playing) || (now() - saved()).abs() >= 10.0 {
@@ -255,7 +297,10 @@ fn Player(item: Item, info: MediaInfo) -> Element {
             load(now());
         }
     };
-    let toggle = move || send(json!({ "op": "toggle" }));
+    let toggle = move || {
+        send(json!({ "op": "toggle" }));
+        share(now(), paused());
+    };
     let shown = scrub().unwrap_or(now());
     let pct = |x: f64| if dur > 0.0 { (x / dur * 100.0).clamp(0.0, 100.0) } else { 0.0 };
     let seek_style = format!("--pos:{:.2}%;--buf:{:.2}%", pct(shown), pct(start() + buf()));
@@ -293,12 +338,16 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                 ondoubleclick: move |_| send(json!({ "op": "fs" })),
             }
             div { id: "bf-subs", class: "subs" }
+            party::PartyFollow {}
             div { class: "top-bar",
                 button { class: "icon", title: "Retour", onclick: move |_| { save(); navigator().go_back(); }, {icon(BACK)} }
                 div { class: "titles",
                     h2 { "{title}" }
                     if let Some(y) = item.year {
                         small { "{y}" }
+                    }
+                    if let Some(n) = party::others(&party.read()) {
+                        small { class: "party-tag", "Ensemble · {n}" }
                     }
                 }
             }

@@ -199,3 +199,45 @@ pub struct PlaylistTracks {
     pub name: String,
     pub tracks: Vec<Item>,
 }
+
+/// État partagé d'une séance « regarder ensemble ». `item` = film ou épisode ; sinon `tracks`/`index` = file musicale.
+/// `pos` vaut à l'instant `at` (horloge du serveur, ms) ; en lecture, la position avance depuis.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+pub struct PartySync {
+    pub item: Option<i64>,
+    #[serde(default)]
+    pub tracks: Vec<Item>,
+    #[serde(default)]
+    pub index: usize,
+    pub playing: bool,
+    pub pos: f64,
+    #[serde(default)]
+    pub at: f64,
+    #[serde(default)]
+    pub rev: u64,
+    /// Compte à l'origine du dernier changement.
+    #[serde(default)]
+    pub by: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PartyView {
+    pub id: u64,
+    pub members: Vec<UserName>,
+    pub state: PartySync,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PartyInvite {
+    pub party: u64,
+    pub from: String,
+}
+
+/// Envoyé en continu à chaque compte : sa séance, ses invitations et l'heure du serveur (ms).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+pub struct PartyEvent {
+    pub me: i64,
+    pub party: Option<PartyView>,
+    pub invites: Vec<PartyInvite>,
+    pub now: f64,
+}

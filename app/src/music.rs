@@ -1,10 +1,10 @@
 //! Musique : vues album/artiste et barre de lecture persistante avec file d'attente.
-use bitflow_shared::Item;
+use bitflow_shared::{Item, PartyEvent, PartySync};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{Card, Route, api, clock, icons::{self as ic, icon}, playlists::AddToPlaylist};
+use crate::{Card, Route, api, clock, icons::{self as ic, icon}, party, playlists::AddToPlaylist};
 
 /// File de lecture partagée par toute l'application (fournie dans `App`).
 #[derive(Clone, Default, PartialEq)]
@@ -171,6 +171,7 @@ const setGain = (e, v) => { if (!e.gain) return; e.gain.gain.cancelScheduledValu
 const load = (e, info) => { e.id = info.id; e.norm = info.gain; e.a.src = info.url; e.a.preload = 'auto'; };
 const push = action => { const a = E[cur].a; dioxus.send({ t: a.currentTime || 0, d: isFinite(a.duration) ? a.duration : 0, paused: a.paused, ended: a.ended && !next, action: action || null }); };
 E.forEach((e, i) => ['timeupdate', 'play', 'pause', 'loadedmetadata'].forEach(ev => e.a.addEventListener(ev, () => { if (i === cur) push(); })));
+const tick = setInterval(() => { if (!document.contains(E[0].a)) clearInterval(tick); else if (E[cur].id && !E[cur].a.ended) push(); }, 1000); // en pause aussi : recalage d'une séance partagée
 E.forEach((e, i) => e.a.addEventListener('ended', () => { if (i === cur && !fading) { if (next) advance(0); else push(); } }));
 const preloadNext = () => { const o = E[1 - cur]; if (next && !fading && o.id !== next.id) load(o, next); };
 // Bascule sur la piste préchargée ; dur = durée du fondu enchaîné (0 = enchaînement direct).
@@ -340,6 +341,34 @@ pub fn MusicBar() -> Element {
     let send = move |c: serde_json::Value| {
         let _ = bridge.send(c);
     };
+    let party = use_context::<Signal<PartyEvent>>();
+    let same = |s: &PartySync, q: &Queue| s.item.is_none() && s.index == q.index && s.tracks.iter().map(|t| t.id).eq(q.tracks.iter().map(|t| t.id));
+    // Partage la file et la position quand on est en séance.
+    let share = move |pos: f64, playing: bool| {
+        if party.peek().party.is_some() && queue.peek().current().is_some() {
+            let q = queue.peek().clone();
+            party::share(party, PartySync { tracks: q.tracks, index: q.index, pos, playing, ..Default::default() });
+        }
+    };
+    // Séance musicale lancée par un autre membre : on reprend sa file.
+    use_effect(move || {
+        let e = party.read();
+        let Some(s) = e.party.as_ref().map(|p| &p.state) else { return };
+        if s.by != e.me && s.item.is_none() && !s.tracks.is_empty() && !same(s, &queue.peek()) {
+            queue.set(Queue { tracks: s.tracks.clone(), index: s.index });
+        }
+    });
+    // File modifiée ici (album lancé, suivant, retrait…) : partagée. Pas au montage (retour du lecteur vidéo).
+    let mounted = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(false)));
+    use_effect(move || {
+        let q = queue.read();
+        let first = !mounted.replace(true);
+        let differs = party.peek().party.as_ref().is_some_and(|p| !same(&p.state, &q));
+        drop(q);
+        if !first && differs {
+            share(0.0, true);
+        }
+    });
 
     // Réglages enregistrés sur l'appareil à chaque modification.
     use_effect(move || api::set_setting(SETTINGS_KEY, &serde_json::to_string(&*settings.read()).unwrap_or_default()));
@@ -378,7 +407,12 @@ pub fn MusicBar() -> Element {
     };
     let mut prev = move || {
         let i = queue.read().index;
-        if t() > 3.0 || i == 0 { send(json!({ "op": "seek", "t": 0 })) } else { go(Some(i - 1)) }
+        if t() > 3.0 || i == 0 {
+            send(json!({ "op": "seek", "t": 0 }));
+            share(0.0, !paused());
+        } else {
+            go(Some(i - 1))
+        }
     };
     let mut stop_if_sleep = move |track_end: bool| {
         let mode = SLEEP[sleep()].1;
@@ -390,7 +424,19 @@ pub fn MusicBar() -> Element {
 
     use_future(move || async move {
         let mut b = bridge;
+        let mut last_fix = 0.0;
         while let Ok(s) = b.recv::<AudioState>().await {
+            // Recalage sur la séance, une fois la bonne piste chargée.
+            let target = party.peek().party.as_ref().map(|p| p.state.clone()).filter(|p| same(p, &queue.peek()));
+            if let Some(p) = target.filter(|_| s.d > 0.0 && !s.ended) {
+                let (play, to) = party::correction(&p, s.t, s.paused, &mut last_fix);
+                if let Some(play) = play {
+                    send(json!({ "op": if play { "play" } else { "pause" } }));
+                }
+                if let Some(to) = to {
+                    send(json!({ "op": "seek", "t": to }));
+                }
+            }
             t.set(s.t);
             LAST_T.set(s.t);
             d.set(s.d);
@@ -404,8 +450,14 @@ pub fn MusicBar() -> Element {
                 }
                 Some("next") => skip(),
                 Some("prev") => prev(),
-                Some("play") => send(json!({ "op": "play" })),
-                Some("pause") => send(json!({ "op": "pause" })),
+                Some("play") => {
+                    send(json!({ "op": "play" }));
+                    share(s.t, true);
+                }
+                Some("pause") => {
+                    send(json!({ "op": "pause" }));
+                    share(s.t, false);
+                }
                 _ => stop_if_sleep(s.ended),
             }
         }
@@ -475,7 +527,7 @@ pub fn MusicBar() -> Element {
                     div { class: "mb-buttons",
                         button { class: if shuffle() { "icon on" } else { "icon" }, title: "Aléatoire", onclick: move |_| shuffle.toggle(), {icon(ic::SHUFFLE)} }
                         button { class: "icon", title: "Précédent", onclick: move |_| prev(), {icon(ic::PREV)} }
-                        button { class: "icon big", title: "Lecture/Pause", onclick: move |_| send(json!({ "op": "toggle" })),
+                        button { class: "icon big", title: "Lecture/Pause", onclick: move |_| { send(json!({ "op": "toggle" })); share(t(), paused()); },
                             {icon(if paused() { ic::PLAY } else { ic::PAUSE })}
                         }
                         button { class: "icon", title: "Suivant", onclick: move |_| skip(), {icon(ic::NEXT)} }
@@ -500,7 +552,10 @@ pub fn MusicBar() -> Element {
                             "aria-label": "Position",
                             oninput: move |e| scrub.set(e.value().parse().ok()),
                             onchange: move |e| {
-                                if let Ok(v) = e.value().parse::<f64>() { send(json!({ "op": "seek", "t": v })) }
+                                if let Ok(v) = e.value().parse::<f64>() {
+                                    send(json!({ "op": "seek", "t": v }));
+                                    share(v, !paused());
+                                }
                                 scrub.set(None);
                             },
                         }

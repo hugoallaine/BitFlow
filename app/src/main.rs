@@ -1,6 +1,7 @@
 mod api;
 mod icons;
 mod music;
+mod party;
 mod photos;
 mod player;
 mod playlists;
@@ -68,6 +69,7 @@ enum Route {
 fn App() -> Element {
     use_context_provider(|| Signal::new(music::Queue::default()));
     use_context_provider(|| Signal::new(music::load_settings()));
+    party::use_feed();
     rsx! {
         document::Title { "BitFlow" }
         document::Style { "@font-face{{font-family:Inter;src:url({INTER}) format('woff2');font-weight:100 900;font-display:swap}}" }
@@ -102,6 +104,7 @@ fn Shell() -> Element {
                 },
                 input { r#type: "search", placeholder: "Rechercher…", value: "{q}", oninput: move |e| q.set(e.value()) }
             }
+            party::PartyBar {}
             Link { class: "top-icon", to: Route::Settings {}, title: "Paramètres", {icons::icon(icons::SETTINGS)} }
             if let Some(Ok(me)) = &*me.read_unchecked() {
                 if me.admin {
@@ -123,6 +126,7 @@ fn Shell() -> Element {
             div { key: "{route}", class: "page", Outlet::<Route> {} }
         }
         music::MusicBar {}
+        party::PartyFollow {}
     }
 }
 

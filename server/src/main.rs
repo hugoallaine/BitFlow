@@ -5,6 +5,7 @@ mod faces;
 mod loudness;
 mod musicbrainz;
 mod photos;
+mod party;
 mod playlists;
 mod scan;
 mod stream;
@@ -106,6 +107,8 @@ pub struct App {
     pub download_slot: Arc<tokio::sync::Semaphore>,
     /// Miniatures générées à la demande : 2 à la fois.
     pub photo_slot: Arc<tokio::sync::Semaphore>,
+    /// Séances « regarder ensemble ».
+    pub party: Arc<Mutex<party::Hub>>,
 }
 
 /// Erreur HTTP : code + message. Toute erreur anyhow devient un 500 journalisé.
@@ -155,6 +158,7 @@ async fn main() -> anyhow::Result<()> {
         downloads: Default::default(),
         download_slot: Arc::new(tokio::sync::Semaphore::new(1)),
         photo_slot: Arc::new(tokio::sync::Semaphore::new(2)),
+        party: Arc::default(),
     };
 
     let bg = app.clone();
