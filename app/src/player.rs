@@ -145,7 +145,6 @@ fn Player(item: Item, info: MediaInfo) -> Element {
     let mut sub = use_signal(|| sub_pick);
     let mut height = use_signal(|| None::<u32>);
     let mut volume = use_signal(|| 1.0);
-    let mut rate = use_signal(|| 1.0);
     let mut scrub = use_signal(|| None::<f64>);
     let mut saved = use_signal(|| 0.0);
     let mut error = use_signal(|| None::<String>);
@@ -153,13 +152,14 @@ fn Player(item: Item, info: MediaInfo) -> Element {
     let mut fill = use_signal(|| api::setting("bitflow.fill").as_deref() == Some("1"));
     let mut menu = use_signal(|| false);
     let bridge = use_hook(|| document::eval(BRIDGE));
+    let mut rate = use_signal(|| 1.0);
     let party = use_context::<Signal<PartyEvent>>();
     // État de séance qui concerne ce média, s'il y en a un.
     let together = move || party.peek().party.as_ref().map(|p| p.state.clone()).filter(|s| s.item == Some(id));
     let in_party = move || party.peek().party.is_some();
     let share = move |pos: f64, playing: bool| {
         if in_party() {
-            party::share(party, PartySync { item: Some(id), pos, playing, ..Default::default() });
+            party::share(party, PartySync { item: Some(id), pos, playing, rate: rate(), ..Default::default() });
         }
     };
 
@@ -258,12 +258,16 @@ fn Player(item: Item, info: MediaInfo) -> Element {
         let mut last_fix = 0.0;
         while let Ok(s) = b.recv::<State>().await {
             if let Some(p) = together().filter(|_| s.ready && !s.ended) {
-                let (play, to) = party::correction(&p, now(), s.paused, &mut last_fix);
+                let (play, to) = party::correction(&p, now(), s.paused, 2.0, &mut last_fix);
                 if let Some(play) = play {
                     send(json!({ "op": if play { "play" } else { "pause" } }));
                 }
                 if let Some(to) = to {
                     jump(to);
+                }
+                if p.speed() != rate() {
+                    rate.set(p.speed());
+                    send(json!({ "op": "rate", "r": p.speed() }));
                 }
             }
             t.set(s.t);
@@ -275,7 +279,7 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                 match next {
                     Some(n) => {
                         if in_party() {
-                            party::share(party, PartySync { item: Some(n), pos: 0.0, playing: true, ..Default::default() });
+                            party::share(party, PartySync { item: Some(n), pos: 0.0, playing: true, rate: rate(), ..Default::default() });
                         }
                         navigator().replace(Route::Play { id: n });
                     }
@@ -371,6 +375,7 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                                 onclick: move |_| {
                                     rate.set(s);
                                     send(json!({ "op": "rate", "r": s }));
+                                    share(now(), !paused());
                                 },
                                 if s == 1.0 { {i18n::t("Normale")} } else { "{s}×" }
                             }

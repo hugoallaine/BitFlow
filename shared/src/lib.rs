@@ -227,6 +227,22 @@ pub struct PartySync {
     /// Compte à l'origine du dernier changement.
     #[serde(default)]
     pub by: i64,
+    /// Vitesse de lecture (vidéo) ; 0 = normale.
+    #[serde(default)]
+    pub rate: f64,
+    /// Musique : répétition (0 non, 1 file, 2 piste), aléatoire et tirage commun pour la piste suivante.
+    #[serde(default)]
+    pub repeat: u8,
+    #[serde(default)]
+    pub shuffle: bool,
+    #[serde(default)]
+    pub seed: f64,
+}
+
+impl PartySync {
+    pub fn speed(&self) -> f64 {
+        if self.rate > 0.0 { self.rate } else { 1.0 }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

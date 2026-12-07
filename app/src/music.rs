@@ -347,14 +347,27 @@ pub fn MusicBar() -> Element {
     let share = move |pos: f64, playing: bool| {
         if party.peek().party.is_some() && queue.peek().current().is_some() {
             let q = queue.peek().clone();
-            party::share(party, PartySync { tracks: q.tracks, index: q.index, pos, playing, ..Default::default() });
+            let (repeat, shuffle, seed) = (*repeat.peek(), *shuffle.peek(), *seed.peek());
+            party::share(party, PartySync { tracks: q.tracks, index: q.index, pos, playing, repeat, shuffle, seed, ..Default::default() });
         }
     };
-    // Séance musicale lancée par un autre membre : on reprend sa file.
+    // Séance musicale menée par un autre membre : on reprend sa file et ses modes (boucle, aléatoire, tirage).
     use_effect(move || {
         let e = party.read();
         let Some(s) = e.party.as_ref().map(|p| &p.state) else { return };
-        if s.by != e.me && s.item.is_none() && !s.tracks.is_empty() && !same(s, &queue.peek()) {
+        if s.by == e.me || s.item.is_some() || s.tracks.is_empty() {
+            return;
+        }
+        if *repeat.peek() != s.repeat {
+            repeat.set(s.repeat);
+        }
+        if *shuffle.peek() != s.shuffle {
+            shuffle.set(s.shuffle);
+        }
+        if *seed.peek() != s.seed {
+            seed.set(s.seed);
+        }
+        if !same(s, &queue.peek()) {
             queue.set(Queue { tracks: s.tracks.clone(), index: s.index });
         }
     });
@@ -366,7 +379,10 @@ pub fn MusicBar() -> Element {
         let differs = party.peek().party.as_ref().is_some_and(|p| !same(&p.state, &q));
         drop(q);
         if !first && differs {
-            share(0.0, true);
+            // Même piste en cours (titre ajouté ou retiré) : on garde la position ; sinon début de la nouvelle piste.
+            let kept = party.peek().party.as_ref().and_then(|p| p.state.tracks.get(p.state.index).map(|x| x.id))
+                == queue.peek().current().map(|x| x.id);
+            if kept { share(*t.peek(), !*paused.peek()) } else { share(0.0, true) }
         }
     });
 
@@ -385,7 +401,7 @@ pub fn MusicBar() -> Element {
         let album_mode = !shuffle() && q.tracks.iter().all(|x| x.parent_id == cur.parent_id);
         let next = next_index(&q, shuffle(), repeat(), seed()).map(|i| &q.tracks[i]).map(|n| {
             json!({ "id": n.id, "url": format!("/api/play/{}/audio", n.id), "gain": norm_gain(n, &s.norm, album_mode),
-                    "fade": s.crossfade > 0.0 && !(s.smart && consecutive(cur, n)) })
+                    "fade": s.crossfade > 0.0 && n.id != cur.id && !(s.smart && consecutive(cur, n)) })
         });
         let art = api::img(&cur.poster, "poster").map(|u| format!("{}{u}", api::origin()));
         let resume = fresh.replace(false).then(|| LAST_T.get());
@@ -429,11 +445,11 @@ pub fn MusicBar() -> Element {
             // Recalage sur la séance, une fois la bonne piste chargée.
             let target = party.peek().party.as_ref().map(|p| p.state.clone()).filter(|p| same(p, &queue.peek()));
             if let Some(p) = target.filter(|_| s.d > 0.0 && !s.ended) {
-                let (play, to) = party::correction(&p, s.t, s.paused, &mut last_fix);
+                let (play, to) = party::correction(&p, s.t, s.paused, 0.75, &mut last_fix);
                 if let Some(play) = play {
                     send(json!({ "op": if play { "play" } else { "pause" } }));
                 }
-                if let Some(to) = to {
+                if let Some(to) = to.filter(|to| *to < s.d - 1.0) {
                     send(json!({ "op": "seek", "t": to }));
                 }
             }
@@ -445,6 +461,9 @@ pub fn MusicBar() -> Element {
                 // Le moteur a déjà basculé sur la piste préchargée : on suit.
                 Some("advanced") => {
                     let i = next_index(&queue.read(), shuffle(), repeat(), seed());
+                    if i == Some(queue.peek().index) {
+                        share(0.0, true);
+                    }
                     go(i);
                     stop_if_sleep(true);
                 }
@@ -525,7 +544,7 @@ pub fn MusicBar() -> Element {
                 }
                 div { class: "mb-center",
                     div { class: "mb-buttons",
-                        button { class: if shuffle() { "icon on" } else { "icon" }, title: i18n::t("Aléatoire"), onclick: move |_| shuffle.toggle(), {icon(ic::SHUFFLE)} }
+                        button { class: if shuffle() { "icon on" } else { "icon" }, title: i18n::t("Aléatoire"), onclick: move |_| { shuffle.toggle(); share(t(), !paused()); }, {icon(ic::SHUFFLE)} }
                         button { class: "icon", title: i18n::t("Précédent"), onclick: move |_| prev(), {icon(ic::PREV)} }
                         button { class: "icon big", title: i18n::t("Lecture/Pause"), onclick: move |_| { send(json!({ "op": "toggle" })); share(t(), paused()); },
                             {icon(if paused() { ic::PLAY } else { ic::PAUSE })}
@@ -535,7 +554,10 @@ pub fn MusicBar() -> Element {
                         button {
                             class: if repeat() > 0 { "icon on" } else { "icon" },
                             title: match repeat() { 0 => i18n::t("Répéter : non"), 1 => i18n::t("Répéter : toute la file"), _ => i18n::t("Répéter : la piste") },
-                            onclick: move |_| repeat.set((repeat() + 1) % 3),
+                            onclick: move |_| {
+                                repeat.set((repeat() + 1) % 3);
+                                share(t(), !paused());
+                            },
                             {icon(if repeat() == 2 { ic::REPEAT_ONE } else { ic::REPEAT })}
                         }
                     }

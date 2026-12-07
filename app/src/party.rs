@@ -18,9 +18,6 @@ open();
 await new Promise(() => {});
 "#;
 
-/// Écart toléré entre deux membres avant de se recaler (s).
-const TOLERANCE: f64 = 2.0;
-
 thread_local! {
     /// Horloge du serveur - horloge locale (ms).
     static OFFSET: Cell<f64> = const { Cell::new(0.0) };
@@ -49,7 +46,7 @@ fn server_now() -> f64 {
 
 /// Position attendue à cet instant.
 pub fn expected(s: &PartySync) -> f64 {
-    if s.playing { s.pos + (server_now() - s.at).max(0.0) / 1000.0 } else { s.pos }
+    if s.playing { s.pos + (server_now() - s.at).max(0.0) / 1000.0 * s.speed() } else { s.pos }
 }
 
 /// Partage un nouvel état : appliqué tout de suite ici (le recalage ne le contredit pas), puis envoyé.
@@ -66,10 +63,11 @@ pub fn share(mut ev: Signal<PartyEvent>, s: PartySync) {
 
 /// Recalage d'un lecteur : renvoie (lecture voulue si différente, position voulue si trop d'écart).
 /// `last` limite les déplacements à un toutes les 3 s, le temps que le précédent prenne effet.
-pub fn correction(s: &PartySync, t: f64, paused: bool, last: &mut f64) -> (Option<bool>, Option<f64>) {
+/// `tolerance` : écart accepté (s) ; plus large en vidéo, où un déplacement peut relancer le transcodage.
+pub fn correction(s: &PartySync, t: f64, paused: bool, tolerance: f64, last: &mut f64) -> (Option<bool>, Option<f64>) {
     let want = expected(s);
     let now = js_sys::Date::now();
-    let seek = ((want - t).abs() > TOLERANCE && now - *last > 3000.0).then(|| {
+    let seek = ((want - t).abs() > tolerance && now - *last > 3000.0).then(|| {
         *last = now;
         want
     });
