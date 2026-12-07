@@ -475,7 +475,7 @@ fn PlaybackPrefs() -> Element {
     let save = move |p: Prefs| async move {
         match api::put::<()>("/api/prefs", &p).await {
             Ok(()) => {
-                msg.set(t("Enregistré.").into());
+                msg.set(String::new());
                 prefs.restart();
             }
             Err(e) => msg.set(e),
@@ -539,7 +539,10 @@ fn PlaybackPrefs() -> Element {
             p { class: "muted small",
                 {t("En mode « autre langue », si l'audio est déjà dans votre langue, seuls les sous-titres forcés (passages en langue étrangère) sont affichés. Vous pouvez toujours changer de piste pendant la lecture.")}
             }
-            p { class: "muted", "{msg}" }
+            // Seules les erreurs s'affichent : un réglage enregistré ne montre rien, comme les autres.
+            if !msg().is_empty() {
+                p { class: "error", "{msg}" }
+            }
         }
     }
 }
