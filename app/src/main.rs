@@ -73,7 +73,9 @@ fn App() -> Element {
     use_context_provider(|| Signal::new(music::load_settings()));
     party::use_feed();
     // Langue du document : lecteurs d'écran et choix des glyphes CJK par le navigateur.
-    use_hook(|| document::eval(&format!("document.documentElement.lang = '{}'", i18n::lang())));
+    use_effect(|| {
+        document::eval(&format!("document.documentElement.lang = '{}'", i18n::lang()));
+    });
     rsx! {
         document::Title { "BitFlow" }
         document::Style { "@font-face{{font-family:Inter;src:url({INTER}) format('woff2');font-weight:100 900;font-display:swap}}" }
