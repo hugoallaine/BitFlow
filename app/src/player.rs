@@ -4,7 +4,7 @@ use dioxus::{core::spawn_forever, prelude::*};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::{Route, api, clock, icons::*, party};
+use crate::{Route, api, clock, i18n::{self, tf}, icons::*, party};
 
 /// Reçoit des commandes `{op, ...}` de Rust et renvoie l'état de la vidéo à chaque évènement.
 const BRIDGE: &str = r#"
@@ -340,31 +340,31 @@ fn Player(item: Item, info: MediaInfo) -> Element {
             div { id: "bf-subs", class: "subs" }
             party::PartyFollow {}
             div { class: "top-bar",
-                button { class: "icon", title: "Retour", onclick: move |_| { save(); navigator().go_back(); }, {icon(BACK)} }
+                button { class: "icon", title: i18n::t("Retour"), onclick: move |_| { save(); navigator().go_back(); }, {icon(BACK)} }
                 div { class: "titles",
                     h2 { "{title}" }
                     if let Some(y) = item.year {
                         small { "{y}" }
                     }
                     if let Some(n) = party::others(&party.read()) {
-                        small { class: "party-tag", "Ensemble · {n}" }
+                        small { class: "party-tag", {tf("Ensemble · {0}", &[&n])} }
                     }
                 }
             }
             if let Some(e) = error() {
                 div { class: "center error", "{e}" }
             } else if paused() {
-                button { class: "center-play", title: "Lecture", onclick: move |_| toggle(), {icon(PLAY)} }
+                button { class: "center-play", title: i18n::t("Lecture"), onclick: move |_| toggle(), {icon(PLAY)} }
             }
             if let Some(n) = next {
                 if dur > 0.0 && dur - now() < 30.0 {
-                    button { class: "up-next btn primary", onclick: move |_| { save(); navigator().replace(Route::Play { id: n }); }, "Épisode suivant ▶" }
+                    button { class: "up-next btn primary", onclick: move |_| { save(); navigator().replace(Route::Play { id: n }); }, {i18n::t("Épisode suivant ▶")} }
                 }
             }
             if menu() {
                 div { class: "menu",
                     div { class: "menu-col",
-                        h4 { "Vitesse" }
+                        h4 { {i18n::t("Vitesse")} }
                         for s in SPEEDS.iter().copied() {
                             button {
                                 class: if s == rate() { "opt on" } else { "opt" },
@@ -372,13 +372,13 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                                     rate.set(s);
                                     send(json!({ "op": "rate", "r": s }));
                                 },
-                                if s == 1.0 { "Normale" } else { "{s}×" }
+                                if s == 1.0 { {i18n::t("Normale")} } else { "{s}×" }
                             }
                         }
                     }
                     if info_r.audio.len() > 1 {
                         div { class: "menu-col",
-                            h4 { "Audio" }
+                            h4 { {i18n::t("Audio")} }
                             for a in info_r.audio.iter() {
                                 button {
                                     class: if a.index == audio() { "opt on" } else { "opt" },
@@ -396,8 +396,8 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                     }
                     if !info_r.subs.is_empty() {
                         div { class: "menu-col",
-                            h4 { "Sous-titres" }
-                            button { class: if sub().is_none() { "opt on" } else { "opt" }, onclick: move |_| set_sub(None), "Aucun" }
+                            h4 { {i18n::t("Sous-titres")} }
+                            button { class: if sub().is_none() { "opt on" } else { "opt" }, onclick: move |_| set_sub(None), {i18n::t("Aucun")} }
                             for s in info_r.subs.iter() {
                                 button {
                                     class: if sub() == Some(s.index) { "opt on" } else { "opt" },
@@ -411,7 +411,7 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                         }
                     }
                     div { class: "menu-col",
-                        h4 { "Qualité" }
+                        h4 { {i18n::t("Qualité")} }
                         for (label, h) in QUALITIES.iter().copied() {
                             button {
                                 class: if h == height() { "opt on" } else { "opt" },
@@ -419,7 +419,7 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                                     height.set(h);
                                     load(now());
                                 },
-                                "{label}"
+                                {i18n::t(label)}
                             }
                         }
                     }
@@ -436,7 +436,7 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                         step: "0.1",
                         value: "{shown}",
                         style: "{seek_style}",
-                        "aria-label": "Position",
+                        "aria-label": i18n::t("Position"),
                         oninput: move |e| scrub.set(e.value().parse().ok()),
                         onchange: move |e| {
                             if let Ok(v) = e.value().parse() { seek(v) }
@@ -446,14 +446,14 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                     span { class: "time", "-{clock((dur - shown).max(0.0))}" }
                 }
                 div { class: "bar",
-                    button { class: "icon big", title: "Lecture/Pause (espace)", onclick: move |_| toggle(), {icon(if paused() { PLAY } else { PAUSE })} }
-                    button { class: "icon", title: "-10 s (←)", onclick: move |_| seek(now() - 10.0), {icon(REWIND)} }
-                    button { class: "icon", title: "+10 s (→)", onclick: move |_| seek(now() + 10.0), {icon(FORWARD)} }
+                    button { class: "icon big", title: i18n::t("Lecture/Pause (espace)"), onclick: move |_| toggle(), {icon(if paused() { PLAY } else { PAUSE })} }
+                    button { class: "icon", title: i18n::t("-10 s (←)"), onclick: move |_| seek(now() - 10.0), {icon(REWIND)} }
+                    button { class: "icon", title: i18n::t("+10 s (→)"), onclick: move |_| seek(now() + 10.0), {icon(FORWARD)} }
                     div { class: "vol",
-                        button { class: "icon", title: "Muet (m)", onclick: move |_| set_volume(if volume() > 0.0 { 0.0 } else { 1.0 }),
+                        button { class: "icon", title: i18n::t("Muet (m)"), onclick: move |_| set_volume(if volume() > 0.0 { 0.0 } else { 1.0 }),
                             {icon(if volume() > 0.0 { VOLUME } else { MUTE })}
                         }
-                        input { class: "volume", r#type: "range", min: "0", max: "1", step: "0.05", value: "{volume}", "aria-label": "Volume",
+                        input { class: "volume", r#type: "range", min: "0", max: "1", step: "0.05", value: "{volume}", "aria-label": i18n::t("Volume"),
                             style: "--pos:{volume() * 100.0:.0}%;--buf:0%",
                             oninput: move |e| set_volume(e.value().parse().unwrap_or(1.0)),
                         }
@@ -461,18 +461,18 @@ fn Player(item: Item, info: MediaInfo) -> Element {
                     div { class: "spacer" }
                     button {
                         class: if menu() { "icon on" } else { "icon" },
-                        title: "Vitesse, audio, sous-titres, qualité",
+                        title: i18n::t("Vitesse, audio, sous-titres, qualité"),
                         onclick: move |_| menu.toggle(),
                         {icon(SETTINGS)}
                     }
                     button {
                         class: if fill() { "icon on" } else { "icon" },
-                        title: if fill() { "Afficher l'image entière (z)" } else { "Remplir l'écran, bords rognés (z)" },
+                        title: if fill() { i18n::t("Afficher l'image entière (z)") } else { i18n::t("Remplir l'écran, bords rognés (z)") },
                         onclick: move |_| toggle_fill(),
                         {icon(FILL)}
                     }
-                    button { class: "icon", title: "Image dans l'image", onclick: move |_| send(json!({ "op": "pip" })), {icon(PIP)} }
-                    button { class: "icon", title: "Plein écran (f)", onclick: move |_| send(json!({ "op": "fs" })), {icon(FULLSCREEN)} }
+                    button { class: "icon", title: i18n::t("Image dans l'image"), onclick: move |_| send(json!({ "op": "pip" })), {icon(PIP)} }
+                    button { class: "icon", title: i18n::t("Plein écran (f)"), onclick: move |_| send(json!({ "op": "fs" })), {icon(FULLSCREEN)} }
                 }
             }
         }

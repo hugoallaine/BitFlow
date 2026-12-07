@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{Card, Route, api, clock, icons::{self as ic, icon}, party, playlists::AddToPlaylist};
+use crate::{Card, Route, api, clock, i18n::{self, t, tf}, icons::{self as ic, icon}, party, playlists::AddToPlaylist};
 
 /// File de lecture partagée par toute l'application (fournie dans `App`).
 #[derive(Clone, Default, PartialEq)]
@@ -51,19 +51,19 @@ pub fn AlbumView(item: Item) -> Element {
                 div { class: "cover noposter", "♪" }
             }
             div {
-                p { class: "muted", "Album" }
+                p { class: "muted", {t("Album")} }
                 h1 { "{item.title}" }
                 p { class: "facts",
                     if let Some(artist_id) = item.parent_id {
                         Link { to: Route::Detail { id: artist_id }, "{item.artist.clone().unwrap_or_default()}" }
                     }
                     if let Some(y) = item.year { span { "{y}" } }
-                    span { "{list.len()} pistes · {clock(total)}" }
+                    span { {tf("{0} pistes · {1}", &[&list.len(), &clock(total)])} }
                 }
                 div { class: "actions",
-                    button { class: "btn primary", onclick: move |_| queue.set(Queue { tracks: l1.clone(), index: 0 }), {icon(ic::PLAY)} "Lecture" }
-                    button { class: "btn", onclick: move |_| queue.set(Queue { tracks: shuffled(l2.clone()), index: 0 }), {icon(ic::SHUFFLE)} "Aléatoire" }
-                    button { class: "btn", onclick: move |_| adding.set(Some(ids.clone())), {icon(ic::PLAYLIST_ADD)} "Ajouter à une playlist" }
+                    button { class: "btn primary", onclick: move |_| queue.set(Queue { tracks: l1.clone(), index: 0 }), {icon(ic::PLAY)} {t("Lecture")} }
+                    button { class: "btn", onclick: move |_| queue.set(Queue { tracks: shuffled(l2.clone()), index: 0 }), {icon(ic::SHUFFLE)} {t("Aléatoire")} }
+                    button { class: "btn", onclick: move |_| adding.set(Some(ids.clone())), {icon(ic::PLAYLIST_ADD)} {t("Ajouter à une playlist")} }
                 }
             }
         }
@@ -81,7 +81,7 @@ pub fn AlbumView(item: Item) -> Element {
                     },
                     button {
                         class: "num",
-                        title: "Lire",
+                        title: i18n::t("Lire"),
                         onclick: {
                             let all = list.clone();
                             move |_| queue.set(Queue { tracks: all.clone(), index: i })
@@ -99,10 +99,10 @@ pub fn AlbumView(item: Item) -> Element {
                         }
                     }
                     div { class: "t-actions",
-                        button { class: "ghost", title: "Ajouter à une playlist", onclick: move |_| adding.set(Some(vec![t.id])), {icon(ic::PLAYLIST_ADD)} }
+                        button { class: "ghost", title: i18n::t("Ajouter à une playlist"), onclick: move |_| adding.set(Some(vec![t.id])), {icon(ic::PLAYLIST_ADD)} }
                         button {
                             class: "ghost",
-                            title: "Ajouter à la file de lecture",
+                            title: i18n::t("Ajouter à la file de lecture"),
                             onclick: {
                                 let t = t.clone();
                                 move |_| queue.write().tracks.push(t.clone())
@@ -127,12 +127,12 @@ pub fn ArtistView(item: Item) -> Element {
                 img { class: "cover round", src, alt: "{item.title}" }
             }
             div {
-                p { class: "muted", "Artiste" }
+                p { class: "muted", {t("Artiste")} }
                 h1 { "{item.title}" }
             }
         }
         if let Some(Ok(v)) = &*albums.read_unchecked() {
-            h2 { "Albums" }
+            h2 { {t("Albums")} }
             div { class: "grid",
                 for a in v.iter().cloned() {
                     Card { key: "{a.id}", item: a }
@@ -479,10 +479,10 @@ pub fn MusicBar() -> Element {
                 if panel() == "queue" {
                     div { class: "queue panel",
                         div { class: "queue-head",
-                            h2 { "File de lecture" }
+                            h2 { {i18n::t("File de lecture")} }
                             div {
-                                button { class: "ghost", onclick: move |_| adding.set(Some(queue.read().tracks.iter().map(|t| t.id).collect())), "Enregistrer en playlist" }
-                                button { class: "ghost", onclick: move |_| { send(json!({ "op": "stop" })); queue.set(Queue::default()); }, "Vider" }
+                                button { class: "ghost", onclick: move |_| adding.set(Some(queue.read().tracks.iter().map(|t| t.id).collect())), {i18n::t("Enregistrer en playlist")} }
+                                button { class: "ghost", onclick: move |_| { send(json!({ "op": "stop" })); queue.set(Queue::default()); }, {i18n::t("Vider")} }
                             }
                         }
                         ol {
@@ -495,7 +495,7 @@ pub fn MusicBar() -> Element {
                                     if i != q.index {
                                         button {
                                             class: "ghost",
-                                            title: "Retirer",
+                                            title: i18n::t("Retirer"),
                                             onclick: move |_| {
                                                 let mut q = queue.write();
                                                 q.tracks.remove(i);
@@ -525,16 +525,16 @@ pub fn MusicBar() -> Element {
                 }
                 div { class: "mb-center",
                     div { class: "mb-buttons",
-                        button { class: if shuffle() { "icon on" } else { "icon" }, title: "Aléatoire", onclick: move |_| shuffle.toggle(), {icon(ic::SHUFFLE)} }
-                        button { class: "icon", title: "Précédent", onclick: move |_| prev(), {icon(ic::PREV)} }
-                        button { class: "icon big", title: "Lecture/Pause", onclick: move |_| { send(json!({ "op": "toggle" })); share(t(), paused()); },
+                        button { class: if shuffle() { "icon on" } else { "icon" }, title: i18n::t("Aléatoire"), onclick: move |_| shuffle.toggle(), {icon(ic::SHUFFLE)} }
+                        button { class: "icon", title: i18n::t("Précédent"), onclick: move |_| prev(), {icon(ic::PREV)} }
+                        button { class: "icon big", title: i18n::t("Lecture/Pause"), onclick: move |_| { send(json!({ "op": "toggle" })); share(t(), paused()); },
                             {icon(if paused() { ic::PLAY } else { ic::PAUSE })}
                         }
-                        button { class: "icon", title: "Suivant", onclick: move |_| skip(), {icon(ic::NEXT)} }
-                        button { class: "icon", title: "Arrêter et fermer", onclick: move |_| { send(json!({ "op": "stop" })); queue.set(Queue::default()); }, {icon(ic::STOP)} }
+                        button { class: "icon", title: i18n::t("Suivant"), onclick: move |_| skip(), {icon(ic::NEXT)} }
+                        button { class: "icon", title: i18n::t("Arrêter et fermer"), onclick: move |_| { send(json!({ "op": "stop" })); queue.set(Queue::default()); }, {icon(ic::STOP)} }
                         button {
                             class: if repeat() > 0 { "icon on" } else { "icon" },
-                            title: match repeat() { 0 => "Répéter : non", 1 => "Répéter : toute la file", _ => "Répéter : la piste" },
+                            title: match repeat() { 0 => i18n::t("Répéter : non"), 1 => i18n::t("Répéter : toute la file"), _ => i18n::t("Répéter : la piste") },
                             onclick: move |_| repeat.set((repeat() + 1) % 3),
                             {icon(if repeat() == 2 { ic::REPEAT_ONE } else { ic::REPEAT })}
                         }
@@ -549,7 +549,7 @@ pub fn MusicBar() -> Element {
                             step: "0.5",
                             value: "{shown}",
                             style: "--pos:{pct:.2}%;--buf:{pct:.2}%",
-                            "aria-label": "Position",
+                            "aria-label": i18n::t("Position"),
                             oninput: move |e| scrub.set(e.value().parse().ok()),
                             onchange: move |e| {
                                 if let Ok(v) = e.value().parse::<f64>() {
@@ -565,24 +565,24 @@ pub fn MusicBar() -> Element {
                 div { class: "mb-right",
                     button {
                         class: if sleep() > 0 { "icon on sleep" } else { "icon sleep" },
-                        title: "Minuterie : {SLEEP[sleep()].0}",
+                        title: tf("Minuterie : {0}", &[&i18n::t(SLEEP[sleep()].0)]),
                         onclick: move |_| {
                             let n = (sleep() + 1) % SLEEP.len();
                             sleep.set(n);
                             sleep_at.set(js_sys::Date::now() + SLEEP[n].1 * 60_000.0);
                         },
                         {icon(ic::SLEEP)}
-                        if sleep() > 0 { small { "{SLEEP[sleep()].0}" } }
+                        if sleep() > 0 { small { {i18n::t(SLEEP[sleep()].0)} } }
                     }
-                    button { class: if panel() == "eq" || settings.read().eq { "icon on" } else { "icon" }, title: "Égaliseur", onclick: move |_| toggle_panel("eq"), {icon(ic::EQ)} }
-                    input { class: "volume", r#type: "range", min: "0", max: "1", step: "0.05", value: "{volume}", "aria-label": "Volume", style: "--pos:{volume() * 100.0:.0}%;--buf:0%",
+                    button { class: if panel() == "eq" || settings.read().eq { "icon on" } else { "icon" }, title: i18n::t("Égaliseur"), onclick: move |_| toggle_panel("eq"), {icon(ic::EQ)} }
+                    input { class: "volume", r#type: "range", min: "0", max: "1", step: "0.05", value: "{volume}", "aria-label": i18n::t("Volume"), style: "--pos:{volume() * 100.0:.0}%;--buf:0%",
                         oninput: move |e| {
                             let v: f64 = e.value().parse().unwrap_or(1.0);
                             volume.set(v);
                             send(json!({ "op": "volume", "v": v }));
                         },
                     }
-                    button { class: if panel() == "queue" { "icon on" } else { "icon" }, title: "File de lecture", onclick: move |_| toggle_panel("queue"), {icon(ic::QUEUE)} }
+                    button { class: if panel() == "queue" { "icon on" } else { "icon" }, title: i18n::t("File de lecture"), onclick: move |_| toggle_panel("queue"), {icon(ic::QUEUE)} }
                 }
             }
         }
@@ -600,10 +600,11 @@ pub fn Equalizer() -> Element {
             div { class: "eq-head",
                 label { class: "switch",
                     input { r#type: "checkbox", checked: cur.eq, onchange: move |e| s.write().eq = e.checked() }
-                    " Égaliseur"
+                    " "
+                    {t("Égaliseur")}
                 }
                 select {
-                    "aria-label": "Préréglage",
+                    "aria-label": t("Préréglage"),
                     onchange: move |e| {
                         if let Some((_, b)) = PRESETS.iter().find(|(n, _)| *n == e.value()) {
                             let mut w = s.write();
@@ -611,19 +612,19 @@ pub fn Equalizer() -> Element {
                             w.eq = true;
                         }
                     },
-                    if preset == "Personnalisé" { option { selected: true, "Personnalisé" } }
+                    if preset == "Personnalisé" { option { selected: true, {t("Personnalisé")} } }
                     for (name, _) in PRESETS {
-                        option { value: *name, selected: *name == preset, "{name}" }
+                        option { value: *name, selected: *name == preset, {t(name)} }
                     }
                 }
             }
             div { class: "eq-bands",
                 div { class: "eq-band",
                     small { "{cur.preamp:+.0}" }
-                    input { r#type: "range", min: "-12", max: "6", step: "1", value: "{cur.preamp}", "aria-label": "Pré-ampli",
+                    input { r#type: "range", min: "-12", max: "6", step: "1", value: "{cur.preamp}", "aria-label": t("Pré-ampli"),
                         oninput: move |e| { let mut w = s.write(); w.preamp = e.value().parse().unwrap_or(0.0); w.eq = true; },
                     }
-                    small { "Pré" }
+                    small { {t("Pré")} }
                 }
                 for (i, f) in FREQS.iter().enumerate() {
                     div { class: "eq-band",
@@ -647,21 +648,21 @@ pub fn MusicSettingsPanel() -> Element {
     let cur = s.read().clone();
     rsx! {
         section { class: "panel wide",
-            h2 { "Musique " small { class: "muted", "réglages de cet appareil" } }
+            h2 { {t("Musique")} " " small { class: "muted", {t("réglages de cet appareil")} } }
             div { class: "music-settings",
                 div {
                     form { onsubmit: move |e| e.prevent_default(),
                         div { class: "field",
-                            label { r#for: "norm", "Normalisation du volume" }
+                            label { r#for: "norm", {t("Normalisation du volume")} }
                             select { id: "norm", onchange: move |e| s.write().norm = e.value(),
                                 for (k, label) in [("auto", "Automatique"), ("track", "Par piste"), ("album", "Par album"), ("off", "Désactivée")] {
-                                    option { value: k, selected: cur.norm == k, "{label}" }
+                                    option { value: k, selected: cur.norm == k, {t(label)} }
                                 }
                             }
                         }
                         div { class: "field",
-                            label { r#for: "xf", "Fondu enchaîné"
-                                small { if cur.crossfade > 0.0 { "{cur.crossfade:.0} s" } else { "désactivé : enchaînement sans blanc" } }
+                            label { r#for: "xf", {t("Fondu enchaîné")}
+                                small { if cur.crossfade > 0.0 { "{cur.crossfade:.0} s" } else { {t("désactivé : enchaînement sans blanc")} } }
                             }
                             input { id: "xf", r#type: "range", min: "0", max: "12", step: "1", value: "{cur.crossfade}",
                                 style: "--pos:{cur.crossfade / 12.0 * 100.0:.0}%;--buf:0%",
@@ -670,16 +671,14 @@ pub fn MusicSettingsPanel() -> Element {
                             }
                         }
                         div { class: "field",
-                            label { r#for: "smart", "Fondu intelligent"
-                                small { "pas de fondu entre deux pistes qui se suivent sur un album" }
+                            label { r#for: "smart", {t("Fondu intelligent")}
+                                small { {t("pas de fondu entre deux pistes qui se suivent sur un album")} }
                             }
                             input { id: "smart", class: "toggle", r#type: "checkbox", checked: cur.smart, onchange: move |e| s.write().smart = e.checked() }
                         }
                     }
                     p { class: "muted small",
-                        "Automatique : gain d'album quand on écoute un album en entier, sinon gain de piste. "
-                        "La normalisation vise -18 LUFS (référence ReplayGain 2.0) et utilise les tags ReplayGain s'ils existent, "
-                        "sinon l'analyse faite par le serveur. Le gain est plafonné pour ne jamais saturer."
+                        {t("Automatique : gain d'album quand on écoute un album en entier, sinon gain de piste. La normalisation vise -18 LUFS (référence ReplayGain 2.0) et utilise les tags ReplayGain s'ils existent, sinon l'analyse faite par le serveur. Le gain est plafonné pour ne jamais saturer.")}
                     }
                 }
                 Equalizer {}

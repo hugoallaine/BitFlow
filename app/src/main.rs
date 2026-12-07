@@ -1,4 +1,5 @@
 mod api;
+mod i18n;
 mod icons;
 mod music;
 mod party;
@@ -8,6 +9,7 @@ mod playlists;
 
 use bitflow_shared::{AuthConfig, Credentials, Item, Me, Prefs, Progress, ScanStatus};
 use dioxus::prelude::*;
+use i18n::{t, tf};
 use photos::{PhotoAlbum, PhotoFolders, PhotoMap, PhotoPeople, PhotoPerson, Photos};
 use player::Play;
 use playlists::{PlaylistView, Playlists};
@@ -70,6 +72,8 @@ fn App() -> Element {
     use_context_provider(|| Signal::new(music::Queue::default()));
     use_context_provider(|| Signal::new(music::load_settings()));
     party::use_feed();
+    // Langue du document : lecteurs d'écran et choix des glyphes CJK par le navigateur.
+    use_hook(|| document::eval(&format!("document.documentElement.lang = '{}'", i18n::lang())));
     rsx! {
         document::Title { "BitFlow" }
         document::Style { "@font-face{{font-family:Inter;src:url({INTER}) format('woff2');font-weight:100 900;font-display:swap}}" }
@@ -82,6 +86,14 @@ fn App() -> Element {
 #[component]
 fn Shell() -> Element {
     let me = use_resource(|| api::get::<Me>("/api/me"));
+    // Langue choisie sur le compte (autre appareil) : appliquée une fois par chargement de page.
+    use_hook(|| {
+        spawn(async {
+            if let Ok(p) = api::get::<Prefs>("/api/prefs").await {
+                i18n::apply_account(p.ui_lang.as_deref());
+            }
+        })
+    });
     let mut q = use_signal(String::new);
     // Clé = route : la page est recréée à chaque navigation, ce qui rejoue son animation d'entrée.
     let route = use_route::<Route>().to_string();
@@ -89,10 +101,10 @@ fn Shell() -> Element {
         header { class: "top",
             Link { class: "logo", to: Route::Home {}, "BitFlow" }
             nav {
-                Link { to: Route::Movies {}, "Films" }
-                Link { to: Route::Shows {}, "Séries" }
-                Link { to: Route::Music {}, "Musiques" }
-                Link { to: Route::Photos {}, "Photos" }
+                Link { to: Route::Movies {}, {t("Films")} }
+                Link { to: Route::Shows {}, {t("Séries")} }
+                Link { to: Route::Music {}, {t("Musiques")} }
+                Link { to: Route::Photos {}, {t("Photos")} }
             }
             form {
                 class: "search",
@@ -102,17 +114,17 @@ fn Shell() -> Element {
                         navigator().push(Route::Search { q: q() });
                     }
                 },
-                input { r#type: "search", placeholder: "Rechercher…", value: "{q}", oninput: move |e| q.set(e.value()) }
+                input { r#type: "search", placeholder: t("Rechercher…"), value: "{q}", oninput: move |e| q.set(e.value()) }
             }
             party::PartyBar {}
-            Link { class: "top-icon", to: Route::Settings {}, title: "Paramètres", {icons::icon(icons::SETTINGS)} }
+            Link { class: "top-icon", to: Route::Settings {}, title: t("Paramètres"), {icons::icon(icons::SETTINGS)} }
             if let Some(Ok(me)) = &*me.read_unchecked() {
                 if me.admin {
-                    Link { class: "top-icon", to: Route::Admin {}, title: "Administration", {icons::icon(icons::SHIELD)} }
+                    Link { class: "top-icon", to: Route::Admin {}, title: t("Administration"), {icons::icon(icons::SHIELD)} }
                 }
                 button {
                     class: "ghost user",
-                    title: "Se déconnecter",
+                    title: t("Se déconnecter"),
                     onclick: move |_| async move {
                         let _ = api::post::<()>("/api/auth/logout", &()).await;
                         api::go("/login");
@@ -137,28 +149,28 @@ fn Home() -> Element {
     if empty {
         return rsx! {
             section { class: "empty",
-                h1 { "Bienvenue sur BitFlow" }
-                p { class: "muted", "Aucun média pour l'instant. Vérifiez les dossiers ci-dessous puis lancez une analyse." }
+                h1 { {t("Bienvenue sur BitFlow")} }
+                p { class: "muted", {t("Aucun média pour l'instant. Vérifiez les dossiers ci-dessous puis lancez une analyse.")} }
                 LibraryPanel { on_done: move |_| status.restart() }
             }
         };
     }
     rsx! {
-        Row { title: "Reprendre", path: "/api/resume", play: true }
-        Row { title: "Films récemment ajoutés", path: "/api/items?kind=movie&sort=added&limit=30" }
-        Row { title: "Séries récemment ajoutées", path: "/api/items?kind=show&sort=added&limit=30" }
-        Row { title: "Albums récemment ajoutés", path: "/api/items?kind=album&sort=added&limit=30" }
+        Row { title: t("Reprendre"), path: "/api/resume", play: true }
+        Row { title: t("Films récemment ajoutés"), path: "/api/items?kind=movie&sort=added&limit=30" }
+        Row { title: t("Séries récemment ajoutées"), path: "/api/items?kind=show&sort=added&limit=30" }
+        Row { title: t("Albums récemment ajoutés"), path: "/api/items?kind=album&sort=added&limit=30" }
     }
 }
 
 #[component]
 fn Movies() -> Element {
-    rsx! { Grid { title: "Films", path: "/api/items?kind=movie" } }
+    rsx! { Grid { title: t("Films"), path: "/api/items?kind=movie" } }
 }
 
 #[component]
 fn Shows() -> Element {
-    rsx! { Grid { title: "Séries", path: "/api/items?kind=show" } }
+    rsx! { Grid { title: t("Séries"), path: "/api/items?kind=show" } }
 }
 
 /// Onglets de la musique ; `active` : 0 albums, 1 artistes, 2 playlists.
@@ -167,9 +179,9 @@ fn MusicTabs(active: u8) -> Element {
     let tab = |i: u8| if i == active { "tab active" } else { "tab" };
     rsx! {
         div { class: "tabs",
-            Link { class: tab(0), to: Route::Music {}, "Albums" }
-            Link { class: tab(1), to: Route::Artists {}, "Artistes" }
-            Link { class: tab(2), to: Route::Playlists {}, "Playlists" }
+            Link { class: tab(0), to: Route::Music {}, {t("Albums")} }
+            Link { class: tab(1), to: Route::Artists {}, {t("Artistes")} }
+            Link { class: tab(2), to: Route::Playlists {}, {t("Playlists")} }
         }
     }
 }
@@ -178,7 +190,7 @@ fn MusicTabs(active: u8) -> Element {
 fn Music() -> Element {
     rsx! {
         MusicTabs { active: 0 }
-        Grid { title: "Albums", path: "/api/items?kind=album" }
+        Grid { title: t("Albums"), path: "/api/items?kind=album" }
     }
 }
 
@@ -186,13 +198,13 @@ fn Music() -> Element {
 fn Artists() -> Element {
     rsx! {
         MusicTabs { active: 1 }
-        Grid { title: "Artistes", path: "/api/items?kind=artist" }
+        Grid { title: t("Artistes"), path: "/api/items?kind=artist" }
     }
 }
 
 #[component]
 fn Search(q: String) -> Element {
-    rsx! { Grid { title: "Résultats pour « {q} »", path: format!("/api/search?q={}", api::enc(&q)) } }
+    rsx! { Grid { title: tf("Résultats pour « {0} »", &[&q]), path: format!("/api/search?q={}", api::enc(&q)) } }
 }
 
 #[component]
@@ -219,7 +231,7 @@ fn Grid(title: String, path: String) -> Element {
     rsx! {
         h1 { "{title}" }
         match &*items.read_unchecked() {
-            Some(Ok(v)) if v.is_empty() => rsx! { p { class: "muted", "Rien ici pour le moment." } },
+            Some(Ok(v)) if v.is_empty() => rsx! { p { class: "muted", {t("Rien ici pour le moment.")} } },
             Some(Ok(v)) => rsx! {
                 div { class: "grid",
                     for it in v.iter().cloned() {
@@ -339,14 +351,14 @@ fn Detail(id: i64) -> Element {
                     div { class: "actions",
                         if let Some(pid) = play_id {
                             Link { class: "btn primary", to: Route::Play { id: pid },
-                                if !show && it.position > 0.0 { "▶ Reprendre ({clock(it.position)})" } else { "▶ Lecture" }
+                                if !show && it.position > 0.0 { {tf("▶ Reprendre ({0})", &[&clock(it.position)])} } else { {t("▶ Lecture")} }
                             }
                         }
                         if !show {
                             Download { id }
                         }
                         button { class: "btn", onclick: move |_| toggle(id, !it.watched),
-                            if it.watched { "Marquer non vu" } else { "Marquer vu" }
+                            if it.watched { {t("Marquer non vu")} } else { {t("Marquer vu")} }
                         }
                     }
                 }
@@ -378,7 +390,7 @@ fn Detail(id: i64) -> Element {
                         Download { id: e.id, compact: true }
                         button {
                             class: if e.watched { "check on" } else { "check" },
-                            title: if e.watched { "Marquer non vu" } else { "Marquer vu" },
+                            title: if e.watched { t("Marquer non vu") } else { t("Marquer vu") },
                             onclick: move |_| toggle(e.id, !e.watched),
                             "✓"
                         }
@@ -407,11 +419,11 @@ fn download_quality() -> String {
 #[component]
 fn Download(id: i64, #[props(default)] compact: bool) -> Element {
     let mut status = use_signal(|| None::<String>);
-    let label = status().unwrap_or(if compact { "⤓".into() } else { "⤓ Télécharger".into() });
+    let label = status().unwrap_or(if compact { "⤓".into() } else { t("⤓ Télécharger").into() });
     rsx! {
         button {
             class: if compact { "check" } else { "btn" },
-            title: "Télécharger",
+            title: t("Télécharger"),
             disabled: status().is_some(),
             onclick: move |_| async move {
                 let url = format!("/api/download/{id}/{}", download_quality());
@@ -461,30 +473,48 @@ fn PlaybackPrefs() -> Element {
     let save = move |p: Prefs| async move {
         match api::put::<()>("/api/prefs", &p).await {
             Ok(()) => {
-                msg.set("Enregistré.".into());
+                msg.set(t("Enregistré.").into());
                 prefs.restart();
             }
             Err(e) => msg.set(e),
         }
     };
-    let (p1, p2, p3) = (p.clone(), p.clone(), p.clone());
+    let (p1, p2, p3, p4) = (p.clone(), p.clone(), p.clone(), p.clone());
     rsx! {
         section { class: "panel",
-            h2 { "Lecture" }
+            h2 { {t("Langue et lecture")} }
             form { onsubmit: move |e| e.prevent_default(),
                 div { class: "field",
-                    label { r#for: "audio-lang", "Langue audio préférée" }
+                    label { r#for: "ui-lang", {t("Langue de l'interface")} }
+                    select {
+                        id: "ui-lang",
+                        onchange: move |e| {
+                            let p = Prefs { ui_lang: Some(e.value()), ..p4.clone() };
+                            async move {
+                                match api::put::<()>("/api/prefs", &p).await {
+                                    Ok(()) => i18n::switch(p.ui_lang.as_deref().unwrap_or_default()),
+                                    Err(e) => msg.set(e),
+                                }
+                            }
+                        },
+                        for (k, name) in i18n::UI_LANGS {
+                            option { value: *k, selected: i18n::lang() == *k, "{name}" }
+                        }
+                    }
+                }
+                div { class: "field",
+                    label { r#for: "audio-lang", {t("Langue audio préférée")} }
                     select {
                         id: "audio-lang",
                         onchange: move |e| save(Prefs { audio_lang: Some(e.value()).filter(|v| !v.is_empty()), ..p1.clone() }),
-                        option { value: "", selected: p.audio_lang.is_none(), "Version originale" }
+                        option { value: "", selected: p.audio_lang.is_none(), {t("Version originale")} }
                         for (k, name) in LANGS {
                             option { value: *k, selected: p.audio_lang.as_deref() == Some(*k), "{name}" }
                         }
                     }
                 }
                 div { class: "field",
-                    label { r#for: "sub-lang", "Langue des sous-titres" }
+                    label { r#for: "sub-lang", {t("Langue des sous-titres")} }
                     select {
                         id: "sub-lang",
                         onchange: move |e| save(Prefs { sub_lang: e.value(), ..p2.clone() }),
@@ -494,19 +524,18 @@ fn PlaybackPrefs() -> Element {
                     }
                 }
                 div { class: "field",
-                    label { r#for: "sub-mode", "Sous-titres automatiques" }
+                    label { r#for: "sub-mode", {t("Sous-titres automatiques")} }
                     select {
                         id: "sub-mode",
                         onchange: move |e| save(Prefs { sub_mode: e.value(), ..p3.clone() }),
                         for (k, name) in SUB_MODES {
-                            option { value: *k, selected: p.sub_mode == *k, "{name}" }
+                            option { value: *k, selected: p.sub_mode == *k, {t(name)} }
                         }
                     }
                 }
             }
             p { class: "muted small",
-                "En mode « autre langue », si l'audio est déjà dans votre langue, seuls les sous-titres forcés "
-                "(passages en langue étrangère) sont affichés. Vous pouvez toujours changer de piste pendant la lecture."
+                {t("En mode « autre langue », si l'audio est déjà dans votre langue, seuls les sous-titres forcés (passages en langue étrangère) sont affichés. Vous pouvez toujours changer de piste pendant la lecture.")}
             }
             p { class: "muted", "{msg}" }
         }
@@ -518,12 +547,12 @@ fn Settings() -> Element {
     let mut quality = use_signal(download_quality);
     rsx! {
         div { class: "settings",
-            h1 { "Paramètres" }
+            h1 { {t("Paramètres")} }
             PlaybackPrefs {}
             section { class: "panel",
-                h2 { "Téléchargements" }
+                h2 { {t("Téléchargements")} }
                 div { class: "field",
-                    label { r#for: "quality", "Qualité des fichiers téléchargés" }
+                    label { r#for: "quality", {t("Qualité des fichiers téléchargés")} }
                     select {
                         id: "quality",
                         onchange: move |e| {
@@ -531,13 +560,12 @@ fn Settings() -> Element {
                             quality.set(e.value());
                         },
                         for (k, label) in QUALITIES {
-                            option { value: *k, selected: quality() == *k, "{label}" }
+                            option { value: *k, selected: quality() == *k, {t(label)} }
                         }
                     }
                 }
                 p { class: "muted small",
-                    "Une qualité inférieure à l'original est convertie par le serveur avant le téléchargement. "
-                    "Si la source est déjà en H.264 et pas plus haute que la qualité choisie, elle est simplement réemballée en MP4 (quasi instantané)."
+                    {t("Une qualité inférieure à l'original est convertie par le serveur avant le téléchargement. Si la source est déjà en H.264 et pas plus haute que la qualité choisie, elle est simplement réemballée en MP4 (quasi instantané).")}
                 }
             }
             music::MusicSettingsPanel {}
@@ -552,26 +580,26 @@ fn Admin() -> Element {
     let mut msg = use_signal(String::new);
     rsx! {
         div { class: "settings",
-        h1 { "Administration" }
+        h1 { {t("Administration")} }
         section { class: "panel wide",
-            h2 { "Bibliothèque" }
+            h2 { {t("Bibliothèque")} }
             LibraryPanel {}
         }
         section { class: "panel",
-            h2 { "Nouvel utilisateur" }
+            h2 { {t("Nouvel utilisateur")} }
             form {
                 onsubmit: move |e| async move {
                     e.prevent_default();
                     let c = Credentials { name: name(), password: pw() };
                     msg.set(match api::post::<()>("/api/users", &c).await {
-                        Ok(_) => format!("Compte « {} » créé.", c.name),
+                        Ok(_) => tf("Compte « {0} » créé.", &[&c.name]),
                         Err(e) => e,
                     });
                     pw.set(String::new());
                 },
-                input { placeholder: "Nom", value: "{name}", oninput: move |e| name.set(e.value()), required: true }
-                input { r#type: "password", placeholder: "Phrase secrète (15 caractères min.)", "autocomplete": "new-password", value: "{pw}", oninput: move |e| pw.set(e.value()), required: true }
-                button { class: "btn primary", r#type: "submit", "Créer le compte" }
+                input { placeholder: t("Nom"), value: "{name}", oninput: move |e| name.set(e.value()), required: true }
+                input { r#type: "password", placeholder: t("Phrase secrète (15 caractères min.)"), "autocomplete": "new-password", value: "{pw}", oninput: move |e| pw.set(e.value()), required: true }
+                button { class: "btn primary", r#type: "submit", {t("Créer le compte")} }
             }
             p { class: "muted", "{msg}" }
         }
@@ -606,17 +634,18 @@ fn LibraryPanel(#[props(default)] on_done: EventHandler<()>) -> Element {
         div { class: "libs",
             for l in s.libraries {
                 div { class: "lib",
-                    strong { "{l.kind}" }
+                    // Libellé fixe envoyé par le serveur, en français.
+                    strong { {["Films", "Séries", "Musiques", "Photos"].into_iter().find(|k| *k == l.kind).map(t).unwrap_or(&l.kind)} }
                     code { "{l.path}" }
                     match l.error {
                         Some(e) => rsx! { span { class: "error", "{e}" } },
-                        None => rsx! { span { class: "muted", "{l.files} fichiers" } },
+                        None => rsx! { span { class: "muted", {tf("{0} fichiers", &[&l.files])} } },
                     }
                 }
             }
         }
         p { class: "muted small",
-            "Noms attendus : films « Titre (2020).mkv », séries « Série/Saison 1/Série S01E02.mkv », musiques selon les tags des fichiers."
+            {t("Noms attendus : films « Titre (2020).mkv », séries « Série/Saison 1/Série S01E02.mkv », musiques selon les tags des fichiers.")}
         }
         button {
             class: "btn primary",
@@ -632,7 +661,7 @@ fn LibraryPanel(#[props(default)] on_done: EventHandler<()>) -> Element {
                     Err(e) => msg.set(e),
                 }
             },
-            if s.running { "Analyse en cours…" } else { "Analyser la bibliothèque" }
+            if s.running { {t("Analyse en cours…")} } else { {t("Analyser la bibliothèque")} }
         }
         p { class: "error", "{msg}" }
     }
@@ -663,19 +692,19 @@ fn Login() -> Element {
                     }
                 },
                 h1 { class: "logo", "BitFlow" }
-                if setup { p { "Bienvenue ! Créez le compte administrateur." } }
-                input { placeholder: "Nom d'utilisateur", "autocomplete": "username", value: "{name}", oninput: move |e| name.set(e.value()), required: true }
+                if setup { p { {t("Bienvenue ! Créez le compte administrateur.")} } }
+                input { placeholder: t("Nom d'utilisateur"), "autocomplete": "username", value: "{name}", oninput: move |e| name.set(e.value()), required: true }
                 input {
                     r#type: "password",
-                    placeholder: if setup { "Phrase secrète (15 caractères min.)" } else { "Phrase secrète" },
+                    placeholder: if setup { t("Phrase secrète (15 caractères min.)") } else { t("Phrase secrète") },
                     "autocomplete": if setup { "new-password" } else { "current-password" },
                     value: "{pw}",
                     oninput: move |e| pw.set(e.value()),
                     required: true,
                 }
-                button { class: "btn primary", r#type: "submit", if setup { "Créer et se connecter" } else { "Se connecter" } }
+                button { class: "btn primary", r#type: "submit", if setup { {t("Créer et se connecter")} } else { {t("Se connecter")} } }
                 if oidc && !setup {
-                    a { class: "btn", href: "/api/auth/oidc", "Connexion via SSO" }
+                    a { class: "btn", href: "/api/auth/oidc", {t("Connexion via SSO")} }
                 }
                 p { class: "error", "{msg}" }
             }

@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 
 use crate::{
     MusicTabs, Route, api, clock,
+    i18n::{self, tf},
     icons::{self as ic, icon},
     music::{Queue, shuffled},
 };
@@ -13,11 +14,11 @@ pub fn Playlists() -> Element {
     let list = use_resource(|| api::get::<Vec<Playlist>>("/api/playlists"));
     rsx! {
         MusicTabs { active: 2 }
-        h1 { "Playlists" }
+        h1 { {i18n::t("Playlists")} }
         NewPlaylist { items: Vec::new(), on_done: move |id| { navigator().push(Route::PlaylistView { id }); } }
         match &*list.read_unchecked() {
             Some(Ok(v)) if v.is_empty() => rsx! {
-                p { class: "muted", "Aucune playlist pour l'instant. Créez-en une ci-dessus, ou depuis un album avec le bouton « Ajouter à une playlist »." }
+                p { class: "muted", {i18n::t("Aucune playlist pour l'instant. Créez-en une ci-dessus, ou depuis un album avec le bouton « Ajouter à une playlist ».")} }
             },
             Some(Ok(v)) => rsx! {
                 div { class: "grid",
@@ -32,7 +33,7 @@ pub fn Playlists() -> Element {
                             }
                             div { class: "meta",
                                 span { "{p.name}" }
-                                small { "{p.count} titres · {clock(p.duration)}" }
+                                small { {tf("{0} titres · {1}", &[&p.count, &clock(p.duration)])} }
                             }
                         }
                     }
@@ -62,8 +63,8 @@ fn NewPlaylist(items: Vec<i64>, on_done: EventHandler<i64>) -> Element {
                     }
                 }
             },
-            input { placeholder: "Nom de la nouvelle playlist", value: "{name}", maxlength: 200, required: true, oninput: move |e| name.set(e.value()) }
-            button { class: "btn primary", r#type: "submit", {icon(ic::ADD)} "Créer" }
+            input { placeholder: i18n::t("Nom de la nouvelle playlist"), value: "{name}", maxlength: 200, required: true, oninput: move |e| name.set(e.value()) }
+            button { class: "btn primary", r#type: "submit", {icon(ic::ADD)} {i18n::t("Créer")} }
         }
         if !error().is_empty() {
             p { class: "error", "{error}" }
@@ -120,7 +121,7 @@ pub fn PlaylistView(id: i64) -> Element {
                 div { class: "cover noposter", {icon(ic::QUEUE)} }
             }
             div {
-                p { class: "muted", "Playlist" }
+                p { class: "muted", {i18n::t("Playlist")} }
                 if let Some(v) = renaming() {
                     form {
                         class: "inline-form",
@@ -133,21 +134,21 @@ pub fn PlaylistView(id: i64) -> Element {
                             renaming.set(None);
                         },
                         input { value: "{v}", maxlength: 200, autofocus: true, oninput: move |e| renaming.set(Some(e.value())) }
-                        button { class: "btn primary", r#type: "submit", "Enregistrer" }
-                        button { class: "btn", r#type: "button", onclick: move |_| renaming.set(None), "Annuler" }
+                        button { class: "btn primary", r#type: "submit", {i18n::t("Enregistrer")} }
+                        button { class: "btn", r#type: "button", onclick: move |_| renaming.set(None), {i18n::t("Annuler")} }
                     }
                 } else {
                     h1 { "{p.name}" }
                 }
-                p { class: "facts", span { "{n} titres · {clock(total)}" } }
+                p { class: "facts", span { {tf("{0} titres · {1}", &[&n, &clock(total)])} } }
                 div { class: "actions",
-                    button { class: "btn primary", disabled: n == 0, onclick: move |_| queue.set(Queue { tracks: all.clone(), index: 0 }), {icon(ic::PLAY)} "Lecture" }
-                    button { class: "btn", disabled: n == 0, onclick: move |_| queue.set(Queue { tracks: shuffled(all2.clone()), index: 0 }), {icon(ic::SHUFFLE)} "Aléatoire" }
-                    button { class: "btn", onclick: move |_| renaming.set(Some(name.clone())), {icon(ic::EDIT)} "Renommer" }
+                    button { class: "btn primary", disabled: n == 0, onclick: move |_| queue.set(Queue { tracks: all.clone(), index: 0 }), {icon(ic::PLAY)} {i18n::t("Lecture")} }
+                    button { class: "btn", disabled: n == 0, onclick: move |_| queue.set(Queue { tracks: shuffled(all2.clone()), index: 0 }), {icon(ic::SHUFFLE)} {i18n::t("Aléatoire")} }
+                    button { class: "btn", onclick: move |_| renaming.set(Some(name.clone())), {icon(ic::EDIT)} {i18n::t("Renommer")} }
                     button {
                         class: "btn",
                         onclick: move |_| async move {
-                            let ok = web_sys::window().and_then(|w| w.confirm_with_message("Supprimer cette playlist ? Les titres restent dans la bibliothèque.").ok());
+                            let ok = web_sys::window().and_then(|w| w.confirm_with_message(i18n::t("Supprimer cette playlist ? Les titres restent dans la bibliothèque.")).ok());
                             if ok == Some(true) {
                                 match api::delete(&format!("/api/playlists/{id}")).await {
                                     Ok(()) => { navigator().replace(Route::Playlists {}); }
@@ -156,7 +157,7 @@ pub fn PlaylistView(id: i64) -> Element {
                             }
                         },
                         {icon(ic::DELETE)}
-                        "Supprimer"
+                        {i18n::t("Supprimer")}
                     }
                 }
             }
@@ -165,7 +166,7 @@ pub fn PlaylistView(id: i64) -> Element {
             p { class: "error", "{error}" }
         }
         if n == 0 {
-            p { class: "muted", "Playlist vide : ajoutez des titres depuis un album avec le bouton « Ajouter à une playlist »." }
+            p { class: "muted", {i18n::t("Playlist vide : ajoutez des titres depuis un album avec le bouton « Ajouter à une playlist ».")} }
         }
         ol { class: "tracklist",
             for (i, t) in p.tracks.iter().cloned().enumerate() {
@@ -178,7 +179,7 @@ pub fn PlaylistView(id: i64) -> Element {
                     },
                     button {
                         class: "num",
-                        title: "Lire",
+                        title: i18n::t("Lire"),
                         onclick: {
                             let all = p.tracks.clone();
                             move |_| queue.set(Queue { tracks: all.clone(), index: i })
@@ -191,9 +192,9 @@ pub fn PlaylistView(id: i64) -> Element {
                         small { "{t.artist.clone().unwrap_or_default()}" }
                     }
                     div { class: "t-actions",
-                        button { class: "ghost", title: "Monter", disabled: i == 0, onclick: move |_| edit(&|p| p.tracks.swap(i, i - 1)), {icon(ic::UP)} }
-                        button { class: "ghost", title: "Descendre", disabled: i + 1 == n, onclick: move |_| edit(&|p| p.tracks.swap(i, i + 1)), {icon(ic::DOWN)} }
-                        button { class: "ghost", title: "Retirer de la playlist", onclick: move |_| edit(&|p| { p.tracks.remove(i); }), {icon(ic::CLOSE)} }
+                        button { class: "ghost", title: i18n::t("Monter"), disabled: i == 0, onclick: move |_| edit(&|p| p.tracks.swap(i, i - 1)), {icon(ic::UP)} }
+                        button { class: "ghost", title: i18n::t("Descendre"), disabled: i + 1 == n, onclick: move |_| edit(&|p| p.tracks.swap(i, i + 1)), {icon(ic::DOWN)} }
+                        button { class: "ghost", title: i18n::t("Retirer de la playlist"), onclick: move |_| edit(&|p| { p.tracks.remove(i); }), {icon(ic::CLOSE)} }
                     }
                     span { class: "dur", "{clock(t.duration.unwrap_or(0.0))}" }
                 }
@@ -213,7 +214,7 @@ pub fn AddToPlaylist(items: Vec<i64>, on_close: EventHandler<()>) -> Element {
         div { class: "dialog-bg", onclick: move |_| on_close.call(()),
             section { class: "panel dialog", onclick: move |e| e.stop_propagation(),
                 h2 {
-                    if n == 1 { "Ajouter à une playlist" } else { "Ajouter {n} titres à une playlist" }
+                    if n == 1 { {i18n::t("Ajouter à une playlist")} } else { {tf("Ajouter {0} titres à une playlist", &[&n])} }
                 }
                 div { class: "pl-pick",
                     match &*list.read_unchecked() {
@@ -236,7 +237,7 @@ pub fn AddToPlaylist(items: Vec<i64>, on_close: EventHandler<()>) -> Element {
                                     },
                                     {icon(ic::QUEUE)}
                                     span { "{p.name}" }
-                                    small { "{p.count} titres" }
+                                    small { {tf("{0} titres", &[&p.count])} }
                                 }
                             }
                         },
@@ -248,7 +249,7 @@ pub fn AddToPlaylist(items: Vec<i64>, on_close: EventHandler<()>) -> Element {
                 if !error().is_empty() {
                     p { class: "error", "{error}" }
                 }
-                button { class: "btn", onclick: move |_| on_close.call(()), "Annuler" }
+                button { class: "btn", onclick: move |_| on_close.call(()), {i18n::t("Annuler")} }
             }
         }
     }

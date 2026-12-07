@@ -63,8 +63,8 @@ async fn me(State(app): State<App>, u: User) -> R<Json<Me>> {
 
 /// Préférences enregistrées, sinon valeurs par défaut (sous-titres dans la langue du serveur si l'audio diffère).
 pub async fn prefs_of(app: &App, user_id: i64) -> R<Prefs> {
-    let saved = sqlx::query_as("SELECT audio_lang, sub_lang, sub_mode FROM prefs WHERE user_id = ?").bind(user_id).fetch_optional(&app.db).await?;
-    Ok(saved.unwrap_or_else(|| Prefs { audio_lang: None, sub_lang: app.cfg.lang.chars().take(2).collect(), sub_mode: "foreign".into() }))
+    let saved = sqlx::query_as("SELECT audio_lang, sub_lang, sub_mode, ui_lang FROM prefs WHERE user_id = ?").bind(user_id).fetch_optional(&app.db).await?;
+    Ok(saved.unwrap_or_else(|| Prefs { audio_lang: None, sub_lang: app.cfg.lang.chars().take(2).collect(), sub_mode: "foreign".into(), ui_lang: None }))
 }
 
 async fn get_prefs(State(app): State<App>, u: User) -> R<Json<Prefs>> {
@@ -73,17 +73,21 @@ async fn get_prefs(State(app): State<App>, u: User) -> R<Json<Prefs>> {
 
 async fn put_prefs(State(app): State<App>, u: User, Json(p): Json<Prefs>) -> R<StatusCode> {
     let lang_ok = |l: &str| (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase());
-    if !matches!(p.sub_mode.as_str(), "off" | "foreign" | "always") || !lang_ok(&p.sub_lang) || p.audio_lang.as_deref().is_some_and(|l| !lang_ok(l)) {
+    if !matches!(p.sub_mode.as_str(), "off" | "foreign" | "always") || !lang_ok(&p.sub_lang) || p.audio_lang.as_deref().is_some_and(|l| !lang_ok(l))
+        || p.ui_lang.as_deref().is_some_and(|l| !bitflow_shared::UI_LANGS.iter().any(|(k, _)| *k == l))
+    {
         return err(StatusCode::BAD_REQUEST, "préférences invalides");
     }
     sqlx::query(
-        "INSERT INTO prefs(user_id, audio_lang, sub_lang, sub_mode) VALUES (?, ?, ?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET audio_lang = excluded.audio_lang, sub_lang = excluded.sub_lang, sub_mode = excluded.sub_mode",
+        "INSERT INTO prefs(user_id, audio_lang, sub_lang, sub_mode, ui_lang) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET audio_lang = excluded.audio_lang, sub_lang = excluded.sub_lang,
+           sub_mode = excluded.sub_mode, ui_lang = excluded.ui_lang",
     )
     .bind(u.id)
     .bind(&p.audio_lang)
     .bind(&p.sub_lang)
     .bind(&p.sub_mode)
+    .bind(&p.ui_lang)
     .execute(&app.db)
     .await?;
     Ok(StatusCode::NO_CONTENT)

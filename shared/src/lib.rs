@@ -70,7 +70,16 @@ pub struct Prefs {
     pub sub_lang: String,
     /// off | foreign (audio dans une autre langue) | always
     pub sub_mode: String,
+    /// Langue de l'interface ; None = celle du navigateur.
+    #[serde(default)]
+    pub ui_lang: Option<String>,
 }
+
+/// Langues de l'interface (code, nom dans la langue).
+pub const UI_LANGS: &[(&str, &str)] = &[
+    ("fr", "Français"), ("en", "English"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español"),
+    ("pt", "Português"), ("ko", "한국어"), ("ja", "日本語"), ("zh", "中文"),
+];
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Me {

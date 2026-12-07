@@ -86,6 +86,7 @@ pub async fn open(file: &Path) -> anyhow::Result<SqlitePool> {
         "ALTER TABLE items ADD COLUMN album_loudness REAL",
         "ALTER TABLE items ADD COLUMN album_peak REAL",
         "ALTER TABLE photos ADD COLUMN faces INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE prefs ADD COLUMN ui_lang TEXT",
     ] {
         if let Err(e) = sqlx::query(m).execute(&pool).await
             && !e.to_string().contains("duplicate column")

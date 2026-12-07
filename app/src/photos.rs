@@ -2,9 +2,11 @@
 use bitflow_shared::{Me, People, Photo, PhotoFolder, Share, UserName};
 use dioxus::prelude::*;
 
-use crate::{Route, api};
+use crate::{
+    Route, api,
+    i18n::{locale, t, tf},
+};
 
-const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const PAGE: usize = 300;
 const LEAFLET_JS: Asset = asset!("/assets/leaflet.js");
 const LEAFLET_CSS: Asset = asset!("/assets/leaflet.css");
@@ -27,27 +29,24 @@ map.addLayer(group);
 map.fitBounds(group.getBounds(), { maxZoom: 14, padding: [40, 40] });
 "#;
 
-/// (année, mois 1-12, jour) depuis des secondes Unix (algorithme de Howard Hinnant).
-fn civil(ts: i64) -> (i64, usize, i64) {
-    let z = ts.div_euclid(86400) + 719468;
-    let era = z.div_euclid(146097);
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(m <= 2), m as usize, d)
+/// Date dans la langue de l'interface ; UTC comme l'heure stockée (heure locale de prise de vue).
+fn locale_date(ts: i64, fields: &[(&str, &str)]) -> String {
+    let opts = js_sys::Object::new();
+    for (k, v) in fields.iter().chain(&[("timeZone", "UTC")]) {
+        let _ = js_sys::Reflect::set(&opts, &(*k).into(), &(*v).into());
+    }
+    let d = js_sys::Date::new_0();
+    d.set_time(ts as f64 * 1000.0);
+    d.to_locale_date_string(locale(), &opts).into()
 }
 
 fn month_label(ts: i64) -> String {
-    let (y, m, _) = civil(ts);
-    format!("{} {y}", MONTHS[m - 1])
+    locale_date(ts, &[("month", "long"), ("year", "numeric")])
 }
 
 fn date_label(ts: i64) -> String {
-    let (y, m, d) = civil(ts);
-    format!("{d} {} {y} · {:02}:{:02}", MONTHS[m - 1], ts.rem_euclid(86400) / 3600, ts.rem_euclid(3600) / 60)
+    let day = locale_date(ts, &[("day", "numeric"), ("month", "long"), ("year", "numeric")]);
+    format!("{day} · {:02}:{:02}", ts.rem_euclid(86400) / 3600, ts.rem_euclid(3600) / 60)
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -63,10 +62,10 @@ fn Tabs(active: Tab) -> Element {
     let class = |t: Tab| if t == active { "tab active" } else { "tab" };
     rsx! {
         div { class: "tabs",
-            Link { class: class(Tab::Timeline), to: Route::Photos {}, "Chronologie" }
-            Link { class: class(Tab::Folders), to: Route::PhotoFolders {}, "Dossiers" }
-            Link { class: class(Tab::Map), to: Route::PhotoMap {}, "Carte" }
-            Link { class: class(Tab::People), to: Route::PhotoPeople {}, "Personnes" }
+            Link { class: class(Tab::Timeline), to: Route::Photos {}, {t("Chronologie")} }
+            Link { class: class(Tab::Folders), to: Route::PhotoFolders {}, {t("Dossiers")} }
+            Link { class: class(Tab::Map), to: Route::PhotoMap {}, {t("Carte")} }
+            Link { class: class(Tab::People), to: Route::PhotoPeople {}, {t("Personnes")} }
         }
     }
 }
@@ -82,7 +81,7 @@ pub fn Photos() -> Element {
 
 #[component]
 pub fn PhotoAlbum(owner: i64, folder: String) -> Element {
-    let title = if folder.is_empty() { "Racine".to_string() } else { folder.clone() };
+    let title = if folder.is_empty() { t("Racine").to_string() } else { folder.clone() };
     rsx! {
         Tabs { active: Tab::Folders }
         h1 { "{title}" }
@@ -111,7 +110,7 @@ fn PhotoList(query: String) -> Element {
     }));
     let list = photos.read();
     if list.is_empty() {
-        return rsx! { p { class: "muted", "Aucune photo pour le moment." } };
+        return rsx! { p { class: "muted", {t("Aucune photo pour le moment.")} } };
     }
     rsx! {
         for (i, p) in list.iter().enumerate() {
@@ -128,7 +127,7 @@ fn PhotoList(query: String) -> Element {
             }
         }
         if more() {
-            button { class: "btn more", onclick: move |_| { spawn(load(query.clone(), photos.read().len())); }, "Afficher plus" }
+            button { class: "btn more", onclick: move |_| { spawn(load(query.clone(), photos.read().len())); }, {t("Afficher plus")} }
         }
         if let Some(i) = open() {
             Viewer { photos: list.clone(), index: i, on_close: move |_| open.set(None), on_move: move |j| open.set(Some(j)) }
@@ -166,15 +165,15 @@ fn Viewer(photos: Vec<Photo>, index: usize, on_close: EventHandler<()>, on_move:
                     if let Some(pl) = place { span { class: "muted", " · 📍 {pl}" } }
                 }
                 div {
-                    a { class: "btn", href: "/api/photos/{p.id}/original", download: "{p.name}", "Télécharger" }
-                    button { class: "btn", onclick: move |_| on_close.call(()), "Fermer" }
+                    a { class: "btn", href: "/api/photos/{p.id}/original", download: "{p.name}", {t("Télécharger")} }
+                    button { class: "btn", onclick: move |_| on_close.call(()), {t("Fermer")} }
                 }
             }
             if index > 0 {
-                button { class: "nav prev", title: "Précédente", onclick: move |_| on_move.call(index - 1), "‹" }
+                button { class: "nav prev", title: t("Précédente"), onclick: move |_| on_move.call(index - 1), "‹" }
             }
             if index < last {
-                button { class: "nav next", title: "Suivante", onclick: move |_| on_move.call(index + 1), "›" }
+                button { class: "nav next", title: t("Suivante"), onclick: move |_| on_move.call(index + 1), "›" }
             }
         }
     }
@@ -204,7 +203,7 @@ pub fn PhotoMap() -> Element {
         document::Script { src: LEAFLET_JS }
         Tabs { active: Tab::Map }
         match &*photos.read() {
-            Some(Ok(list)) if list.is_empty() => rsx! { p { class: "muted", "Aucune photo géolocalisée." } },
+            Some(Ok(list)) if list.is_empty() => rsx! { p { class: "muted", {t("Aucune photo géolocalisée.")} } },
             Some(Ok(list)) => rsx! {
                 div { id: "bf-map", class: "map" }
                 if let Some(i) = open() {
@@ -225,24 +224,22 @@ pub fn PhotoPeople() -> Element {
         match &*people.read() {
             Some(Ok(p)) if !p.enabled => rsx! {
                 p { class: "muted",
-                    "La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. "
-                    "L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : "
-                    "prévenez les personnes concernées."
+                    {t("La reconnaissance des visages est désactivée. Pour l'activer, ajoutez BITFLOW_FACES=1 au serveur. L'analyse se fait entièrement sur votre serveur, mais les empreintes de visages sont des données biométriques sensibles : prévenez les personnes concernées.")}
                 }
             },
             Some(Ok(p)) => rsx! {
                 if p.pending > 0 {
-                    p { class: "muted", "Analyse en cours : {p.pending} photos restantes." }
+                    p { class: "muted", {tf("Analyse en cours : {0} photos restantes.", &[&p.pending])} }
                 }
                 if p.people.is_empty() {
-                    p { class: "muted", "Aucune personne reconnue pour l'instant." }
+                    p { class: "muted", {t("Aucune personne reconnue pour l'instant.")} }
                 }
                 div { class: "people",
                     for person in p.people.iter().cloned() {
                         Link { key: "{person.id}", class: "person", to: Route::PhotoPerson { id: person.id },
                             img { src: "/api/faces/{person.face}/thumb", loading: "lazy" }
-                            span { {person.name.clone().unwrap_or("Sans nom".into())} }
-                            small { class: "muted", "{person.count} photos" }
+                            span { {person.name.clone().unwrap_or(t("Sans nom").into())} }
+                            small { class: "muted", {tf("{0} photos", &[&person.count])} }
                         }
                     }
                 }
@@ -272,15 +269,15 @@ pub fn PhotoPerson(id: i64) -> Element {
                 e.prevent_default();
                 match api::put::<i64>(&format!("/api/people/{id}"), &name()).await {
                     Ok(kept) if kept != id => { navigator().replace(Route::PhotoPerson { id: kept }); }
-                    Ok(_) => msg.set("Nom enregistré.".into()),
+                    Ok(_) => msg.set(t("Nom enregistré.").into()),
                     Err(e) => msg.set(e),
                 }
             },
-            input { placeholder: "Nom de la personne", value: "{name}", oninput: move |e| name.set(e.value()) }
-            button { class: "btn", r#type: "submit", "Enregistrer" }
+            input { placeholder: t("Nom de la personne"), value: "{name}", oninput: move |e| name.set(e.value()) }
+            button { class: "btn", r#type: "submit", {t("Enregistrer")} }
             span { class: "muted small", "{msg}" }
         }
-        p { class: "muted small", "Astuce : donner le même nom qu'une autre personne regroupe leurs photos." }
+        p { class: "muted small", {t("Astuce : donner le même nom qu'une autre personne regroupe leurs photos.")} }
         PhotoList { query: format!("person={id}") }
     }
 }
@@ -297,7 +294,7 @@ pub fn PhotoFolders() -> Element {
         Tabs { active: Tab::Folders }
         match &*folders.read() {
             Some(Ok(list)) if list.is_empty() => rsx! {
-                p { class: "muted", "Aucune photo. Les photos de chaque utilisateur se trouvent dans un sous-dossier à son nom (BITFLOW_PHOTOS/<nom>)." }
+                p { class: "muted", {t("Aucune photo. Les photos de chaque utilisateur se trouvent dans un sous-dossier à son nom (BITFLOW_PHOTOS/<nom>).")} }
             },
             Some(Ok(list)) => rsx! {
                 div { class: "grid",
@@ -307,15 +304,15 @@ pub fn PhotoFolders() -> Element {
                                 div { class: "thumb square", img { src: "/api/photos/{f.cover}/thumb", loading: "lazy" } }
                             }
                             div { class: "meta",
-                                span { if f.folder.is_empty() { "Racine" } else { "{f.folder}" } }
+                                span { if f.folder.is_empty() { {t("Racine")} } else { "{f.folder}" } }
                                 small { "{f.count}" }
                             }
                             if Some(f.owner) == my_id {
                                 button { class: "ghost small", onclick: move |_| sharing.set(Some(f.clone())),
-                                    if f.shared_with.is_empty() { "Partager" } else { "Partagé ({f.shared_with.len()})" }
+                                    if f.shared_with.is_empty() { {t("Partager")} } else { {tf("Partagé ({0})", &[&f.shared_with.len()])} }
                                 }
                             } else {
-                                small { class: "muted", "Partagé par {f.owner_name}" }
+                                small { class: "muted", {tf("Partagé par {0}", &[&f.owner_name])} }
                             }
                         }
                     }
@@ -342,15 +339,15 @@ pub fn PhotoFolders() -> Element {
 fn ShareDialog(folder: PhotoFolder, users: Vec<UserName>, on_close: EventHandler<bool>) -> Element {
     let mut picked = use_signal(|| folder.shared_with.clone());
     let mut msg = use_signal(String::new);
-    let name = if folder.folder.is_empty() { "toutes vos photos".to_string() } else { format!("« {} »", folder.folder) };
+    let name = if folder.folder.is_empty() { t("toutes vos photos").to_string() } else { tf("« {0} »", &[&folder.folder]) };
     let target = folder.folder.clone();
     rsx! {
         div { class: "dialog-bg", onclick: move |_| on_close.call(false),
             div { class: "panel dialog", onclick: move |e| e.stop_propagation(),
-                h2 { "Partager {name}" }
-                p { class: "muted small", "Les sous-dossiers sont partagés aussi. Les personnes choisies peuvent voir et télécharger ces photos." }
+                h2 { {tf("Partager {0}", &[&name])} }
+                p { class: "muted small", {t("Les sous-dossiers sont partagés aussi. Les personnes choisies peuvent voir et télécharger ces photos.")} }
                 if users.is_empty() {
-                    p { class: "muted", "Aucun autre utilisateur." }
+                    p { class: "muted", {t("Aucun autre utilisateur.")} }
                 }
                 for u in users {
                     label { key: "{u.id}", class: "check-row",
@@ -376,25 +373,12 @@ fn ShareDialog(folder: PhotoFolder, users: Vec<UserName>, on_close: EventHandler
                                 }
                             }
                         },
-                        "Enregistrer"
+                        {t("Enregistrer")}
                     }
-                    button { class: "btn", onclick: move |_| on_close.call(false), "Annuler" }
+                    button { class: "btn", onclick: move |_| on_close.call(false), {t("Annuler")} }
                 }
                 p { class: "error", "{msg}" }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn dates() {
-        assert_eq!(civil(0), (1970, 1, 1));
-        assert_eq!(civil(1689358921), (2023, 7, 14));
-        assert_eq!(civil(1709164800), (2024, 2, 29));
-        assert_eq!(date_label(1689358921), "14 juillet 2023 · 18:22");
     }
 }

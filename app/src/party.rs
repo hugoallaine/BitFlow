@@ -5,7 +5,7 @@ use std::cell::Cell;
 use bitflow_shared::{PartyEvent, PartySync, UserName};
 use dioxus::prelude::*;
 
-use crate::{Route, api, icons::{self as ic, icon}};
+use crate::{Route, api, i18n::{t, tf}, icons::{self as ic, icon}};
 
 /// Flux SSE -> Rust. Après une erreur (déconnexion, page de connexion), nouvel essai 5 s plus tard.
 const FEED_JS: &str = r#"
@@ -103,7 +103,7 @@ pub fn PartyFollow() -> Element {
 pub fn others(e: &PartyEvent) -> Option<String> {
     let p = e.party.as_ref()?;
     let names: Vec<&str> = p.members.iter().filter(|m| m.id != e.me).map(|m| m.name.as_str()).collect();
-    Some(if names.is_empty() { "en attente…".into() } else { names.join(", ") })
+    Some(if names.is_empty() { t("en attente…").into() } else { names.join(", ") })
 }
 
 /// En-tête : bouton d'invitation, séance en cours et invitations reçues.
@@ -114,13 +114,13 @@ pub fn PartyBar() -> Element {
     let e = ev.read();
     rsx! {
         if let Some(names) = others(&e) {
-            div { class: "party-pill", title: "Lecture synchronisée",
+            div { class: "party-pill", title: t("Lecture synchronisée"),
                 {icon(ic::GROUP)}
-                span { "Ensemble · {names}" }
-                button { class: "ghost", title: "Inviter quelqu'un d'autre", onclick: move |_| open.set(true), {icon(ic::ADD)} }
+                span { {tf("Ensemble · {0}", &[&names])} }
+                button { class: "ghost", title: t("Inviter quelqu'un d'autre"), onclick: move |_| open.set(true), {icon(ic::ADD)} }
                 button {
                     class: "ghost",
-                    title: "Quitter la séance",
+                    title: t("Quitter la séance"),
                     onclick: move |_| async move {
                         let _ = api::post::<()>("/api/party/leave", &()).await;
                     },
@@ -128,27 +128,27 @@ pub fn PartyBar() -> Element {
                 }
             }
         } else {
-            button { class: "top-icon", title: "Regarder ensemble", onclick: move |_| open.set(true), {icon(ic::GROUP)} }
+            button { class: "top-icon", title: t("Regarder ensemble"), onclick: move |_| open.set(true), {icon(ic::GROUP)} }
         }
         if !e.invites.is_empty() {
             div { class: "party-invites",
                 for inv in e.invites.iter().cloned() {
                     div { key: "{inv.party}", class: "panel party-invite",
-                        span { b { "{inv.from}" } " t'invite à regarder ensemble." }
+                        span { b { "{inv.from}" } {t(" t'invite à regarder ensemble.")} }
                         div {
                             button {
                                 class: "btn primary",
                                 onclick: move |_| async move {
                                     let _ = api::post::<()>(&format!("/api/party/{}/join", inv.party), &()).await;
                                 },
-                                "Rejoindre"
+                                {t("Rejoindre")}
                             }
                             button {
                                 class: "btn",
                                 onclick: move |_| async move {
                                     let _ = api::post::<()>(&format!("/api/party/{}/decline", inv.party), &()).await;
                                 },
-                                "Refuser"
+                                {t("Refuser")}
                             }
                         }
                     }
@@ -172,9 +172,9 @@ fn InviteDialog(on_close: EventHandler<()>) -> Element {
     rsx! {
         div { class: "dialog-bg", onclick: move |_| on_close.call(()),
             section { class: "panel dialog", onclick: move |e| e.stop_propagation(),
-                h2 { "Regarder ensemble" }
+                h2 { {t("Regarder ensemble")} }
                 p { class: "muted small",
-                    "Films, séries et musique restent au même instant pour tout le monde : lecture, pause et déplacements sont partagés. Chacun choisit ses sous-titres et sa langue."
+                    {t("Films, séries et musique restent au même instant pour tout le monde : lecture, pause et déplacements sont partagés. Chacun choisit ses sous-titres et sa langue.")}
                 }
                 div { class: "pl-pick",
                     match &*users.read_unchecked() {
@@ -211,9 +211,9 @@ fn InviteDialog(on_close: EventHandler<()>) -> Element {
                             }
                         },
                         {icon(ic::GROUP)}
-                        "Inviter"
+                        {t("Inviter")}
                     }
-                    button { class: "btn", onclick: move |_| on_close.call(()), "Annuler" }
+                    button { class: "btn", onclick: move |_| on_close.call(()), {t("Annuler")} }
                 }
             }
         }

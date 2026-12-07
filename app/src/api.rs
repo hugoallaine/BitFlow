@@ -41,7 +41,7 @@ async fn parse<T: DeserializeOwned>(path: &str, r: Result<reqwest::Response, req
         go("/login");
     }
     if status >= 400 {
-        return Err(if text.is_empty() { format!("Erreur {status}") } else { text });
+        return Err(if text.is_empty() { crate::i18n::tf("Erreur {0}", &[&status]) } else { text });
     }
     serde_json::from_str(if text.is_empty() { "null" } else { &text }).map_err(|e| e.to_string())
 }

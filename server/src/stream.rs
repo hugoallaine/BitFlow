@@ -538,7 +538,7 @@ mod tests {
 
     #[test]
     fn track_choice() {
-        let prefs = |audio: Option<&str>, mode: &str| Prefs { audio_lang: audio.map(Into::into), sub_lang: "fr".into(), sub_mode: mode.into() };
+        let prefs = |audio: Option<&str>, mode: &str| Prefs { audio_lang: audio.map(Into::into), sub_lang: "fr".into(), sub_mode: mode.into(), ui_lang: None };
         let audio = [t(0, "eng", false, false, true), t(1, "fre", false, false, false)];
         let subs = [t(0, "fre", false, true, false), t(1, "fra", false, false, false), t(2, "fr", true, false, false), t(3, "eng", false, false, false)];
         // VO anglaise, mode « autre langue » : sous-titres français complets, texte plutôt qu'image.
