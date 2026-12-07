@@ -384,6 +384,8 @@ button.top-icon:not(:hover):not(.on) { background: none; }
 .party-pop h4 { margin: 0 0 .6rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .party-pop ul { list-style: none; margin: 0 0 .9rem; padding: 0; display: grid; gap: .5rem; }
 .party-pop li { display: flex; align-items: center; gap: .6rem; }
+.party-pop li .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-pop li small { flex: none; }
 .party-pop .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .party-pop .btn { padding: .4rem .8rem; font-size: .85rem; }
 .party-pop .btn svg { width: 16px; height: 16px; }

@@ -139,7 +139,7 @@ pub fn PartyBar() -> Element {
                         for m in e.party.iter().flat_map(|p| p.members.iter()).cloned() {
                             li { key: "{m.id}",
                                 span { class: "avatar", "{m.name.chars().next().unwrap_or('?').to_uppercase()}" }
-                                span { "{m.name}" }
+                                span { class: "name", title: "{m.name}", "{m.name}" }
                                 if m.id == e.me {
                                     small { class: "muted", {t("vous")} }
                                 }
